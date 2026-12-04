@@ -1,6 +1,7 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
+const { openAiAccount } = require("./ai-navigation-helpers.cjs");
 const bank = require("../src/data/bank.json");
 const base = process.env.QA_BASE || "http://127.0.0.1:5190/quiz/";
 const live = process.env.QA_LIVE_AI === "1";
@@ -289,10 +290,7 @@ function errorsFor(p) {
     await step(
       "lost acknowledgement preserves the draft and reuses the accepted task after reload",
       async () => {
-        await page
-          .locator(".ai-header")
-          .getByRole("button", { name: "新对话", exact: true })
-          .click();
+        await page.getByRole("button", { name: "新对话", exact: true }).click();
         const text = "用一句话解释请求幂等。";
         let originalTask;
         const pattern = "**/quiz/api/v1/conversations/*/messages";
@@ -342,7 +340,7 @@ function errorsFor(p) {
         .first()
         .click();
       await page.getByRole("button", { name: "已保存", exact: true }).waitFor();
-      await page.getByRole("button", { name: "账号与额度" }).click();
+      await openAiAccount(page);
       await page.getByRole("button", { name: "我的笔记", exact: true }).click();
       await page.locator(".ai-saved-note summary").first().click();
       await page.getByRole("button", { name: "编辑", exact: true }).click();
@@ -361,10 +359,7 @@ function errorsFor(p) {
     await step(
       "stop an AI reply without leaving a stuck composer",
       async () => {
-        await page
-          .locator(".ai-header")
-          .getByRole("button", { name: "新对话", exact: true })
-          .click();
+        await page.getByRole("button", { name: "新对话", exact: true }).click();
         await page
           .getByRole("textbox", { name: "给 AI 发送消息" })
           .fill(
@@ -652,7 +647,7 @@ function errorsFor(p) {
             .getByRole("button", { name: "退出登录", exact: true })
             .isVisible())
         )
-          await page.getByRole("button", { name: "账号与额度" }).click();
+          await openAiAccount(page);
         await page
           .getByRole("button", { name: "退出登录", exact: true })
           .click();

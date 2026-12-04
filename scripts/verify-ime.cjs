@@ -414,7 +414,7 @@ async function checkFocusLifecycle(page, state) {
       new CompositionEvent("compositionstart", { bubbles: true, data: "" }),
     ),
   );
-  await page.getByRole("button", { name: "账号与额度", exact: true }).focus();
+  await page.getByRole("button", { name: "新对话", exact: true }).focus();
   await page.evaluate(
     () =>
       new Promise((resolve) =>

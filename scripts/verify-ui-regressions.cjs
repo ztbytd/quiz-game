@@ -4,6 +4,7 @@ const { chromium, webkit } = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { openAiAccount } = require("./ai-navigation-helpers.cjs");
 
 const root = path.resolve(__dirname, "..");
 const bank = JSON.parse(
@@ -397,20 +398,25 @@ async function checkDialogs(page, state) {
     ),
     true,
   );
-  await history.getByRole("textbox", { name: "搜索会话" }).focus();
+  const historyControls = history.locator(
+    ':is(a[href],button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),summary,[tabindex]:not([tabindex="-1"])):visible',
+  );
+  await historyControls.last().focus();
   await page.keyboard.press("Tab");
   assert.equal(
-    await page.evaluate(() =>
-      document.activeElement.getAttribute("aria-label"),
-    ),
-    "关闭会话列表",
+    await historyControls
+      .first()
+      .evaluate((element) => element === document.activeElement),
+    true,
+    "Tab from the last drawer control wraps to the first",
   );
   await page.keyboard.press("Shift+Tab");
   assert.equal(
-    await page.evaluate(() =>
-      document.activeElement.getAttribute("aria-label"),
-    ),
-    "搜索会话",
+    await historyControls
+      .last()
+      .evaluate((element) => element === document.activeElement),
+    true,
+    "Shift+Tab from the first drawer control wraps to the last",
   );
   const scrollBefore = await page.evaluate(() => scrollY);
   await page.mouse.move(384, 400);
@@ -453,7 +459,7 @@ async function checkDialogs(page, state) {
     await page.evaluate(() => document.activeElement.textContent.trim()),
     "关联题目",
   );
-  await page.getByRole("button", { name: "账号与额度" }).click();
+  await openAiAccount(page);
   await activate(page.getByRole("button", { name: "我的笔记", exact: true }));
   const notes = page.getByRole("dialog", { name: "我的笔记", exact: true });
   await notes.waitFor();
@@ -464,9 +470,29 @@ async function checkDialogs(page, state) {
   await page.keyboard.press("Escape");
   await notes.waitFor({ state: "hidden" });
   assert.equal(
-    await page.evaluate(() => document.activeElement.textContent.trim()),
-    "我的笔记",
+    await page.evaluate(() =>
+      document.activeElement.getAttribute("aria-label"),
+    ),
+    "账号与额度",
   );
+  assert.equal(
+    await history.count(),
+    1,
+    "Closing a nested notes dialog returns to its history drawer",
+  );
+  assert.equal(
+    await page.evaluate(() => document.body.style.overflow),
+    "hidden",
+  );
+  await page.keyboard.press("Escape");
+  await history.waitFor({ state: "hidden" });
+  assert.equal(
+    await page.evaluate(() =>
+      document.activeElement.getAttribute("aria-label"),
+    ),
+    "打开会话列表",
+  );
+  assert.equal(await page.evaluate(() => document.body.style.overflow), "");
 
   await page.goto(
     url("/practice?question=" + encodeURIComponent(weakQuestion.id)),

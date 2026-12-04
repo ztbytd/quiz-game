@@ -121,40 +121,47 @@ onUnmounted(() => {
 <template>
   <a class="skip-link" href="#main-content">跳转到内容</a>
   <div class="app-shell" :class="{ 'is-focused': focused, 'is-ai': aiPage }">
-    <aside class="sidebar">
+    <aside class="sidebar" :aria-label="aiPage ? 'AI 会话侧栏' : undefined">
       <RouterLink class="brand" to="/" aria-label="知序，返回学习工作台"
         ><img :src="`${appBase}app-icon.svg`" alt="" width="38" height="38" />
         <div>
           <strong>知序<span>面试练习</span></strong>
         </div></RouterLink
       >
-      <div class="nav-caption">学习空间</div>
-      <nav class="side-nav" aria-label="主要导航">
-        <RouterLink
-          v-for="item in nav"
-          :key="item.to"
-          :to="item.to"
-          :class="{ selected: active(item.to) }"
-          ><AppIcon :name="item.icon" :size="20" /><span>{{ item.label }}</span
-          ><span
-            v-if="item.to === '/review' && learning.stats.weak"
-            class="nav-count"
-            >{{ learning.stats.weak }}</span
-          ></RouterLink
-        >
-      </nav>
-      <div class="nav-caption second-caption">备考工具</div>
-      <nav class="side-nav" aria-label="备考工具">
-        <RouterLink to="/prepare" :class="{ selected: active('/prepare') }"
-          ><AppIcon name="document" /><span>面试清单</span></RouterLink
-        ><RouterLink to="/profile" :class="{ selected: active('/profile') }"
-          ><AppIcon name="history" /><span>学习记录</span></RouterLink
-        ><RouterLink to="/settings" :class="{ selected: active('/settings') }"
-          ><AppIcon name="settings" /><span>AI 设置</span></RouterLink
-        >
-      </nav>
+      <RouterLink v-if="aiPage" class="ai-back-to-learning" to="/">
+        <AppIcon name="arrow-left" :size="17" /><span>返回学习</span>
+      </RouterLink>
+      <template v-else>
+        <div class="nav-caption">学习空间</div>
+        <nav class="side-nav" aria-label="主要导航">
+          <RouterLink
+            v-for="item in nav"
+            :key="item.to"
+            :to="item.to"
+            :class="{ selected: active(item.to) }"
+            ><AppIcon :name="item.icon" :size="20" /><span>{{
+              item.label
+            }}</span
+            ><span
+              v-if="item.to === '/review' && learning.stats.weak"
+              class="nav-count"
+              >{{ learning.stats.weak }}</span
+            ></RouterLink
+          >
+        </nav>
+        <div class="nav-caption second-caption">备考工具</div>
+        <nav class="side-nav" aria-label="备考工具">
+          <RouterLink to="/prepare" :class="{ selected: active('/prepare') }"
+            ><AppIcon name="document" /><span>面试清单</span></RouterLink
+          ><RouterLink to="/profile" :class="{ selected: active('/profile') }"
+            ><AppIcon name="history" /><span>学习记录</span></RouterLink
+          ><RouterLink to="/settings" :class="{ selected: active('/settings') }"
+            ><AppIcon name="settings" /><span>AI 设置</span></RouterLink
+          >
+        </nav>
+      </template>
       <div v-if="aiPage" id="ai-history-slot"></div>
-      <div class="sidebar-bottom">
+      <div v-if="!aiPage" class="sidebar-bottom">
         <div class="install-card">
           <div class="install-icon"><AppIcon name="download" :size="22" /></div>
           <strong>{{ installed ? "已添加到主屏幕" : "安装应用" }}</strong>

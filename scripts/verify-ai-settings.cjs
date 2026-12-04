@@ -3,6 +3,7 @@ const { chromium, webkit } = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { openAiAccount } = require("./ai-navigation-helpers.cjs");
 
 const root = path.resolve(__dirname, "..");
 const bank = JSON.parse(
@@ -237,7 +238,7 @@ async function checkLearnerEntry(page, state, width) {
   await page
     .getByRole("textbox", { name: "给 AI 发送消息", exact: true })
     .waitFor();
-  await page.getByRole("button", { name: "账号与额度", exact: true }).click();
+  await openAiAccount(page);
   await page
     .locator(".ai-account")
     .getByRole("link", { name: "AI 设置", exact: true })

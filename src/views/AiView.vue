@@ -137,6 +137,45 @@ async function showNotes() {
     ai.error = (error as Error).message;
   }
 }
+async function openAccountNotes() {
+  accountOpen.value = false;
+  await nextTick();
+  document.querySelector<HTMLButtonElement>(".ai-account-trigger")?.focus();
+  await showNotes();
+}
+async function openPassword() {
+  accountOpen.value = false;
+  await nextTick();
+  document.querySelector<HTMLButtonElement>(".ai-account-trigger")?.focus();
+  passwordOpen.value = true;
+}
+function closeAccountOutside(event: PointerEvent) {
+  if (
+    event.target instanceof Element &&
+    !event.target.closest(".ai-sidebar-account")
+  )
+    accountOpen.value = false;
+}
+function accountKeydown(event: KeyboardEvent) {
+  if (event.key !== "Escape" || !accountOpen.value) return;
+  event.preventDefault();
+  event.stopPropagation();
+  accountOpen.value = false;
+  void nextTick(() => {
+    document.querySelector<HTMLButtonElement>(".ai-account-trigger")?.focus();
+  });
+}
+function toggleAccount(event: MouseEvent) {
+  // Safari does not consistently focus a button when it is clicked.
+  if (event.currentTarget instanceof HTMLButtonElement)
+    event.currentTarget.focus({ preventScroll: true });
+  accountOpen.value = !accountOpen.value;
+}
+function openHistory(event: MouseEvent) {
+  if (event.currentTarget instanceof HTMLButtonElement)
+    event.currentTarget.focus({ preventScroll: true });
+  historyOpen.value = true;
+}
 const contextQuestion = computed(
   () =>
     props.question ||
@@ -254,6 +293,8 @@ async function openConversation(id: string) {
   await router.push("/ai/" + id);
 }
 async function fresh() {
+  historyOpen.value = false;
+  accountOpen.value = false;
   ai.newChat();
   if (props.embedded) {
     input.value?.focus();
@@ -261,6 +302,7 @@ async function fresh() {
   }
   questionId.value = "";
   await router.push("/ai");
+  await nextTick();
   input.value?.focus();
 }
 async function send(
@@ -401,6 +443,7 @@ async function logout() {
   try {
     await ai.logout();
     accountOpen.value = false;
+    historyOpen.value = false;
     await router.replace("/ai");
   } catch (e) {
     ai.error = (e as Error).message;
@@ -476,6 +519,7 @@ function composerBlur(event: FocusEvent) {
   });
 }
 onMounted(async () => {
+  document.addEventListener("pointerdown", closeAccountOutside);
   historyTarget.value =
     !props.embedded && !!document.getElementById("ai-history-slot");
   await ai.init();
@@ -496,6 +540,7 @@ onMounted(async () => {
   ready.value = true;
 });
 onBeforeUnmount(() => {
+  document.removeEventListener("pointerdown", closeAccountOutside);
   disposed = true;
   if (transcriptFrame !== undefined) cancelAnimationFrame(transcriptFrame);
   ai.stopSubscription();
@@ -515,7 +560,7 @@ onBeforeUnmount(() => {
         v-if="!embedded"
         class="icon-button ai-mobile-history"
         aria-label="打开会话列表"
-        @click="historyOpen = true"
+        @click="openHistory"
       >
         <AppIcon name="menu" /></button
       ><strong>{{
@@ -534,15 +579,13 @@ onBeforeUnmount(() => {
           @click="contextOpen = !contextOpen"
         >
           <AppIcon name="document" :size="16" />关联题目</button
-        ><button class="icon-button" aria-label="新对话" @click="fresh">
-          <AppIcon name="edit" /></button
         ><button
-          v-if="!embedded"
-          class="icon-button"
-          aria-label="账号与额度"
-          @click="accountOpen = !accountOpen"
+          v-if="embedded || ai.user"
+          :class="embedded ? 'icon-button' : 'ai-header-new-chat'"
+          aria-label="新对话"
+          @click="fresh"
         >
-          <AppIcon name="profile" />
+          <AppIcon name="edit" :size="18" /><span v-if="!embedded">新对话</span>
         </button>
         <button
           v-if="embedded"
@@ -572,90 +615,88 @@ onBeforeUnmount(() => {
         结束并复盘
       </button>
     </div>
-    <div v-if="accountOpen" class="ai-account">
-      <template v-if="ai.user"
-        ><span
-          >{{ ai.user.username }} · 今日
-          {{ ai.usage.consumed.toLocaleString() }} /
-          {{ ai.usage.limit.toLocaleString() }} tokens</span
-        ><span v-if="ai.usage.reserved"
-          >预留 {{ ai.usage.reserved.toLocaleString() }}</span
-        ><button @click="showNotes">我的笔记</button
-        ><button @click="passwordOpen = !passwordOpen">修改密码</button
-        ><RouterLink to="/settings">AI 设置</RouterLink
-        ><button v-if="ai.messages.length" @click="exportChat">导出对话</button
-        ><RouterLink v-if="ai.user.role === 'admin'" to="/admin"
-          >题库维护</RouterLink
-        ><button @click="logout()">退出登录</button></template
-      ><span v-else>登录后保存对话和生成练习</span>
-    </div>
-    <form
-      v-if="passwordOpen && ai.user"
-      class="ai-account ai-password"
-      @submit.prevent="changePassword"
-    >
-      <label
-        >当前密码<input
-          v-model="currentPassword"
-          type="password"
-          required
-          autocomplete="current-password"
-      /></label>
-      <label
-        >新密码<input
-          v-model="newPassword"
-          type="password"
-          required
-          minlength="12"
-          maxlength="200"
-          autocomplete="new-password"
-          placeholder="至少 12 位"
-      /></label>
-      <button class="button button-small">保存密码</button
-      ><button type="button" @click="passwordOpen = false">取消</button>
-    </form>
+    <AppDialog v-model:open="passwordOpen" label="修改密码">
+      <form
+        v-if="ai.user"
+        class="ai-password-dialog panel"
+        @submit.prevent="changePassword"
+      >
+        <header>
+          <h2>修改密码</h2>
+          <button
+            type="button"
+            class="icon-button"
+            aria-label="关闭修改密码"
+            @click="passwordOpen = false"
+          >
+            <AppIcon name="close" />
+          </button>
+        </header>
+        <label
+          >当前密码<input
+            v-model="currentPassword"
+            type="password"
+            required
+            autocomplete="current-password"
+        /></label>
+        <label
+          >新密码<input
+            v-model="newPassword"
+            type="password"
+            required
+            minlength="12"
+            maxlength="200"
+            autocomplete="new-password"
+            placeholder="至少 12 位"
+        /></label>
+        <button class="button button-primary">保存密码</button>
+      </form>
+    </AppDialog>
     <p v-if="accountNotice" class="ai-account" role="status">
       {{ accountNotice }}
     </p>
-    <Teleport v-if="historyTarget && ai.user" to="#ai-history-slot"
+    <Teleport v-if="historyTarget" to="#ai-history-slot"
       ><div class="ai-side-history">
-        <button class="ai-new-chat" @click="fresh">
-          <AppIcon name="edit" :size="18" />新对话</button
-        ><label class="ai-history-search"
-          ><AppIcon name="search" :size="16" /><input
-            v-model="search"
-            placeholder="搜索对话"
-            aria-label="搜索对话"
-        /></label>
-        <p class="ai-history-label">近期对话</p>
-        <div class="ai-history-items">
-          <div
-            v-for="c in filtered"
-            :key="c.id"
-            class="ai-history-row"
-            :class="{ selected: ai.current?.id === c.id }"
-          >
-            <button @click="openConversation(c.id)">
-              {{ c.title }}</button><button
-              class="ai-rename"
-              aria-label="重命名会话"
-              @click="rename(c.id, c.title)"
+        <template v-if="ai.user">
+          <button class="ai-new-chat" @click="fresh">
+            <AppIcon name="edit" :size="18" />新对话</button
+          ><label class="ai-history-search"
+            ><AppIcon name="search" :size="16" /><input
+              v-model="search"
+              placeholder="搜索对话"
+              aria-label="搜索对话"
+          /></label>
+          <p class="ai-history-label">近期对话</p>
+          <div class="ai-history-items">
+            <div
+              v-for="c in filtered"
+              :key="c.id"
+              class="ai-history-row"
+              :class="{ selected: ai.current?.id === c.id }"
             >
-              <AppIcon name="edit" :size="14" /></button
-            ><button
-              class="ai-rename"
-              aria-label="删除会话"
-              @click="remove(c.id)"
-            >
-              <AppIcon name="delete" :size="14" />
-            </button>
+              <button @click="openConversation(c.id)">
+                {{ c.title }}</button><button
+                class="ai-rename"
+                aria-label="重命名会话"
+                @click="rename(c.id, c.title)"
+              >
+                <AppIcon name="edit" :size="14" /></button
+              ><button
+                class="ai-rename"
+                aria-label="删除会话"
+                @click="remove(c.id)"
+              >
+                <AppIcon name="delete" :size="14" />
+              </button>
+            </div>
+            <p v-if="!filtered.length" class="muted small">
+              {{ search ? "没有匹配的对话" : "开始一段新对话" }}
+            </p>
           </div>
-          <p v-if="!filtered.length" class="muted small">
-            {{ search ? "没有匹配的对话" : "开始一段新对话" }}
-          </p>
-        </div>
-      </div></Teleport
-    >
+        </template>
+        <p v-else class="ai-history-guest muted small">登录后保存和管理对话</p>
+        <div id="ai-sidebar-account" class="ai-account-slot"></div></div
+    ></Teleport>
     <AppDialog v-model:open="historyOpen" label="会话列表" side="left">
       <section class="ai-history-drawer">
         <header>
@@ -668,38 +709,100 @@ onBeforeUnmount(() => {
             <AppIcon name="close" />
           </button>
         </header>
-        <button
-          class="ai-new-chat"
-          @click="
-            fresh();
-            historyOpen = false;
-          "
+        <RouterLink to="/" class="ai-drawer-back" @click="historyOpen = false"
+          ><AppIcon name="arrow-left" :size="18" />返回学习</RouterLink
         >
-          <AppIcon name="edit" />新对话</button
-        ><label class="ai-history-search"
-          ><AppIcon name="search" /><input
-            v-model="search"
-            aria-label="搜索会话"
-            placeholder="搜索对话"
-        /></label>
-        <div v-for="c in filtered" :key="c.id" class="ai-history-row">
-          <button @click="openConversation(c.id)">{{ c.title }}</button><button
-            class="icon-button"
-            aria-label="重命名会话"
-            @click="rename(c.id, c.title)"
-          >
-            <AppIcon name="edit" :size="16" /></button
+        <template v-if="ai.user"
           ><button
-            class="icon-button"
-            aria-label="删除会话"
-            @click="remove(c.id)"
+            class="ai-new-chat"
+            @click="
+              fresh();
+              historyOpen = false;
+            "
           >
-            <AppIcon name="delete" :size="16" />
-          </button>
-        </div>
-        <p v-if="!filtered.length" class="muted">暂无对话</p>
+            <AppIcon name="edit" />新对话</button
+          ><label class="ai-history-search"
+            ><AppIcon name="search" /><input
+              v-model="search"
+              aria-label="搜索会话"
+              placeholder="搜索对话"
+          /></label>
+          <p class="ai-history-label">近期对话</p>
+          <div class="ai-history-items">
+            <div
+              v-for="c in filtered"
+              :key="c.id"
+              class="ai-history-row"
+              :class="{ selected: ai.current?.id === c.id }"
+            >
+              <button @click="openConversation(c.id)">
+                {{ c.title }}</button><button
+                class="icon-button"
+                aria-label="重命名会话"
+                @click="rename(c.id, c.title)"
+              >
+                <AppIcon name="edit" :size="16" /></button
+              ><button
+                class="icon-button"
+                aria-label="删除会话"
+                @click="remove(c.id)"
+              >
+                <AppIcon name="delete" :size="16" />
+              </button>
+            </div>
+            <p v-if="!filtered.length" class="muted small">
+              {{ search ? "没有匹配的对话" : "开始一段新对话" }}
+            </p>
+          </div>
+        </template>
+        <p v-else class="ai-history-guest muted small">登录后保存和管理对话</p>
+        <div id="ai-drawer-account" class="ai-account-slot"></div>
       </section>
     </AppDialog>
+    <Teleport
+      v-if="historyTarget && ai.user"
+      :to="historyOpen ? '#ai-drawer-account' : '#ai-sidebar-account'"
+    >
+      <div class="ai-sidebar-account" @keydown="accountKeydown">
+        <div v-if="accountOpen" class="ai-account ai-account-menu">
+          <div class="ai-account-usage">
+            <strong>{{ ai.user.username }}</strong><span
+              >今日 {{ ai.usage.consumed.toLocaleString() }} /
+              {{ ai.usage.limit.toLocaleString() }} tokens</span
+            ><span v-if="ai.usage.reserved"
+              >预留 {{ ai.usage.reserved.toLocaleString() }}</span
+            >
+          </div>
+          <RouterLink to="/settings">AI 设置</RouterLink>
+          <button @click="openAccountNotes">我的笔记</button>
+          <button @click="openPassword">修改密码</button>
+          <button
+            v-if="ai.messages.length"
+            @click="
+              exportChat();
+              accountOpen = false;
+            "
+          >
+            导出对话
+          </button>
+          <RouterLink v-if="ai.user.role === 'admin'" to="/admin"
+            >题库维护</RouterLink
+          >
+          <button @click="logout">退出登录</button>
+        </div>
+        <button
+          class="ai-account-trigger"
+          aria-label="账号与额度"
+          :aria-expanded="accountOpen"
+          @click="toggleAccount"
+        >
+          <span class="ai-account-avatar"
+            ><AppIcon name="profile" :size="18" /></span
+          ><span class="ai-account-name">{{ ai.user.username }}</span
+          ><AppIcon name="more" :size="18" />
+        </button>
+      </div>
+    </Teleport>
     <div v-if="!ready || ai.checking" class="ai-loading" role="status">
       正在读取对话…
     </div>
@@ -1215,6 +1318,7 @@ onBeforeUnmount(() => {
   height: 100%;
   min-height: 0;
   overflow: hidden;
+  margin-left: 260px;
 }
 .app-shell.is-ai .topbar,
 .app-shell.is-ai .page-footer {
@@ -1231,24 +1335,38 @@ onBeforeUnmount(() => {
   max-width: none;
   overflow: hidden;
 }
-.app-shell.is-ai .sidebar-bottom {
-  margin-top: auto;
-}
-.app-shell.is-ai .second-caption,
-.app-shell.is-ai .sidebar > nav[aria-label="个人学习"] {
-  display: none;
-}
-.app-shell.is-ai .nav-caption {
-  display: none;
-}
-.app-shell.is-ai .side-nav {
-  padding-bottom: 14px;
-}
-.app-shell.is-ai .install-card {
-  display: none;
-}
 .app-shell.is-ai .sidebar {
+  width: 260px;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  padding: 26px 16px 14px;
   gap: 12px;
+}
+.ai-back-to-learning {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 8px 11px;
+  font-size: 0.875rem;
+  color: var(--muted);
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.ai-back-to-learning:hover {
+  color: var(--primary);
+  background: #edf1e8;
+}
+.ai-drawer-back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: -6px 0 14px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  flex-shrink: 0;
 }
 .ai-page {
   height: 100%;
@@ -1259,12 +1377,28 @@ onBeforeUnmount(() => {
   overflow: hidden;
   background: #fafbf8;
 }
-.ai-password label {
+.ai-password-dialog {
+  width: min(430px, calc(100% - 32px));
+  margin: auto;
+  padding: 24px;
+  display: grid;
+  gap: 18px;
+  align-self: center;
+}
+.ai-password-dialog header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ai-password-dialog h2 {
+  font-size: 1.125rem;
+}
+.ai-password-dialog label {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-.ai-password input,
+.ai-password-dialog input,
 .ai-note-editor input,
 .ai-note-editor textarea {
   padding: 10px;
@@ -1273,6 +1407,8 @@ onBeforeUnmount(() => {
   background: white;
   min-width: 0;
   max-width: 100%;
+  font-size: 1rem;
+  min-height: 44px;
 }
 .ai-note-editor {
   display: flex;
@@ -1341,9 +1477,11 @@ onBeforeUnmount(() => {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 .is-ai .brand {
-  margin-bottom: 16px;
+  margin-bottom: 0;
+  flex-shrink: 0;
 }
 .ai-header {
   height: 66px;
@@ -1373,6 +1511,22 @@ onBeforeUnmount(() => {
 }
 .ai-mobile-history {
   display: none !important;
+}
+.ai-header-new-chat {
+  display: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.ai-header-new-chat:hover {
+  background: #eaf0e6;
 }
 .ai-transcript {
   flex: 1;
@@ -1569,6 +1723,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 1;
   flex-direction: column;
+  overflow: hidden;
 }
 .ai-new-chat {
   display: flex;
@@ -1582,12 +1737,17 @@ onBeforeUnmount(() => {
   text-align: left;
   width: 100%;
   color: #476244;
+  min-height: 44px;
+  flex-shrink: 0;
 }
 .ai-history-search {
   display: flex;
   gap: 8px;
   align-items: center;
-  margin: 16px 0 20px;
+  margin: 12px 0 16px;
+  min-height: 44px;
+  padding: 0 10px;
+  flex-shrink: 0;
   color: #87917f;
 }
 .ai-history-search input {
@@ -1596,7 +1756,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   width: 100%;
   background: none;
-  font-size: 0.875rem;
+  font-size: 1rem;
   color: var(--text);
 }
 .ai-history-label {
@@ -1604,11 +1764,14 @@ onBeforeUnmount(() => {
   color: #84907c;
   margin-bottom: 8px;
   padding-left: 10px;
+  flex-shrink: 0;
 }
 .ai-history-items {
   overflow: auto;
   min-height: 0;
   flex: 1;
+  overscroll-behavior: contain;
+  padding-bottom: 8px;
 }
 .ai-history-row {
   display: flex;
@@ -1650,7 +1813,120 @@ onBeforeUnmount(() => {
   height: 100dvh;
   background: #f3f5ed;
   padding: 20px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.ai-history-drawer > header {
+  flex-shrink: 0;
+}
+.ai-history-drawer .ai-history-row,
+.ai-history-drawer .ai-history-row > button:first-child {
+  min-height: 44px;
+}
+.ai-history-drawer .icon-button {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+.ai-history-guest {
+  padding: 12px 10px;
+  line-height: 1.8;
+}
+.ai-account-slot {
+  flex-shrink: 0;
+  margin-top: auto;
+}
+.ai-sidebar-account {
+  position: relative;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-top: 8px;
+}
+.ai-account-trigger {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.ai-account-trigger:hover,
+.ai-account-trigger[aria-expanded="true"] {
+  background: #e9eee3;
+}
+.ai-account-avatar {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #e4ebdf;
+  color: var(--primary);
+}
+.ai-account-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+}
+.ai-sidebar-account .ai-account-menu {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: min(470px, calc(100dvh - 240px));
   overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px #263a2514;
+  background: #fff;
+}
+.ai-account-menu > button,
+.ai-account-menu > a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 9px 10px;
+  border-radius: 6px;
+  text-align: left;
+  font-size: 0.875rem;
+}
+.ai-account-menu > button:hover,
+.ai-account-menu > a:hover {
+  background: #edf2e8;
+}
+.ai-account-usage {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.ai-account-usage strong {
+  color: var(--text);
+  font-size: 0.875rem;
 }
 .ai-history-drawer header,
 .ai-context-panel header {
@@ -1890,8 +2166,14 @@ onBeforeUnmount(() => {
   .ai-mobile-history {
     display: grid !important;
   }
-  .app-shell.is-ai #ai-history-slot {
+  .app-shell.is-ai .sidebar {
     display: none;
+  }
+  .app-shell.is-ai .workspace {
+    margin-left: 0;
+  }
+  .ai-header-new-chat {
+    display: inline-flex;
   }
 }
 @media (max-width: 700px) {

@@ -1,6 +1,7 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const { openAiAccount } = require("./ai-navigation-helpers.cjs");
 (async () => {
   fs.mkdirSync("test-results", { recursive: true });
   const browser = await chromium.launch({
@@ -143,7 +144,7 @@ const fs = require("node:fs");
     await page.getByRole("button", { name: "关闭会话列表" }).click();
     await page.getByRole("button", { name: "保存笔记", exact: true }).click();
     await page.getByRole("button", { name: "已保存", exact: true }).waitFor();
-    await page.getByRole("button", { name: "账号与额度" }).click();
+    await openAiAccount(page);
     await page.getByRole("button", { name: "我的笔记", exact: true }).click();
     await page.getByRole("dialog", { name: "我的笔记" }).waitFor();
     await page.locator(".ai-saved-note summary").first().click();
@@ -155,6 +156,8 @@ const fs = require("node:fs");
     await page.getByRole("button", { name: "保存修改", exact: true }).click();
     await page.getByText("我的幂等复习笔记", { exact: true }).waitFor();
     await page.getByRole("button", { name: "关闭笔记" }).click();
+    // The phone account menu lives in the history drawer; close that parent too.
+    await page.getByRole("button", { name: "关闭会话列表", exact: true }).click();
     await page.goto(
       (process.env.AI_TEST_BASE || "http://127.0.0.1:5174") +
         "/quiz/#/ai?mode=interview",
@@ -224,7 +227,7 @@ const fs = require("node:fs");
         .getByRole("button", { name: "退出登录", exact: true })
         .isVisible())
     )
-      await page.getByRole("button", { name: "账号与额度" }).click();
+      await openAiAccount(page);
     await page.getByRole("button", { name: "退出登录", exact: true }).click();
     await page.getByRole("button", { name: "登录", exact: true }).waitFor();
     assert.deepEqual(errors, []);

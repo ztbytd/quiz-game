@@ -281,7 +281,7 @@ async function checkEmpty(page, viewport) {
   const focused = await assertFrame(page);
   if (viewport.width < 700)
     assert.equal(focused.nav, null, "Composer focus hides mobile navigation");
-  await page.getByRole("button", { name: "账号与额度", exact: true }).focus();
+  await page.getByRole("button", { name: "新对话", exact: true }).focus();
   await settle(page);
   const blurred = await assertFrame(page);
   if (viewport.width < 700)
