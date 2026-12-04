@@ -311,6 +311,15 @@ async function checkDraftTestAndSave(page, state) {
   assert.equal(state.saved.key, secret);
   assert.equal(state.saved.baseUrl, customUrl);
   assert.equal(state.saved.model, customModel);
+  // Saving clears the key before ai.init refreshes its parallel requests.
+  // Reload only after the complete save flow has settled.
+  await page.getByText(/^设置已保存，后续 AI 请求/).waitFor();
+  await until(
+    () =>
+      page.getByRole("button", { name: "保存设置", exact: true }).isEnabled(),
+    Boolean,
+    "Save and account refresh should finish before reload",
+  );
   await page.reload();
   await field(page, "baseUrl").waitFor();
   await valueIs(field(page, "apiKey"), "");
