@@ -31,7 +31,7 @@ python scripts/configure-ai-encryption.py
 npm run dev:all
 ```
 
-打开 `http://127.0.0.1:5185/quiz/#/ai`。当前使用 DeepSeek 官方接口和 `deepseek-flash`。阿里云入口为 [知序](https://112.74.52.169/quiz/)，AI 后端已上线。真实模型链路已跑通，普通点评仍出现过错误判定遗漏的样例，详见检查报告。
+打开 `http://127.0.0.1:5185/quiz/#/ai`。当前生产站点默认使用 `https://us.xigong.cloud/v1` 和 `deepseek-v4.1-flash`，凭据保存在私有环境中；每个账号也可使用个人配置。阿里云入口为 [知序](https://112.74.52.169/quiz/)，AI 后端已上线。真实模型链路已跑通，普通点评仍出现过错误判定遗漏的样例，详见检查报告。
 
 私有环境配置与数据库目录被 Git 和 Docker 构建上下文排除。不要将密钥放进 `VITE_` 变量。
 
@@ -71,7 +71,7 @@ docs/                最新架构、设计、功能方案与运行说明
 
 前端入口为 `/quiz/`，API 为 `/quiz/api/v1/`。当前阿里云采用 Node.js 24、PostgreSQL 16 和 systemd，API 与 Worker 同进程运行。Caddy 优先代理 API，Nginx 提供静态前端；配置见 [原生部署说明](docs/native-deployment.md)。`Dockerfile.ai` 和 `compose.ai.yml` 保留为其他环境的容器部署方式，未在当前主机运行。
 
-本次改造位于 `app-rebuild-20261123` 分支，当前生产前后端均为 `87beb40`，公共题库为 `2026.12.04-general.1`。保留全部 1011 道题；会话历史升级前已在服务器隔离数据库中验证，14 张原业务表的原有列逐行一致。[完整会话历史与检索](docs/history-search.md)、[独立 AI 会话导航](docs/ai-navigation.md)、[个人 AI 设置](docs/personal-ai-settings.md)、[通用面试准备](docs/generic-preparation.md)、[移动端认证修复](docs/mobile-auth-fix.md)、[AI 输入法兼容修复](docs/mobile-ime-check.md)、[首屏布局修复](docs/layout-fix.md)、[检索入口范围调整](docs/search-scope.md)、[AI 输入框回缩修复](docs/composer-resize-fix.md) 和 [连续输出](docs/live-streaming.md) 已上线；输入法文档单独记录实体 iPhone 系统语言键尚未验证的边界。
+本次改造位于 `app-rebuild-20261123` 分支，当前生产前后端均为 `66dd755`，公共题库为 `2026.12.04-general.1`。保留全部 1011 道题；对话记忆上线前已在服务器隔离数据库中验证，15 张原表的全部原有列逐行一致。[对话记忆](docs/conversation-memory.md)、[完整会话历史与检索](docs/history-search.md)、[独立 AI 会话导航](docs/ai-navigation.md)、[个人 AI 设置](docs/personal-ai-settings.md)、[通用面试准备](docs/generic-preparation.md)、[移动端认证修复](docs/mobile-auth-fix.md)、[AI 输入法兼容修复](docs/mobile-ime-check.md)、[首屏布局修复](docs/layout-fix.md)、[检索入口范围调整](docs/search-scope.md)、[AI 输入框回缩修复](docs/composer-resize-fix.md) 和 [连续输出](docs/live-streaming.md) 已上线；输入法文档单独记录实体 iPhone 系统语言键尚未验证的边界。
 
 - [架构说明](docs/architecture.md)
 - [设计说明](docs/design.md)
