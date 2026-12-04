@@ -69,7 +69,7 @@ docs/                最新架构、设计、功能方案与运行说明
 
 前端入口为 `/quiz/`，API 为 `/quiz/api/v1/`。当前阿里云采用 Node.js 24、PostgreSQL 16 和 systemd，API 与 Worker 同进程运行。Caddy 优先代理 API，Nginx 提供静态前端；配置见 [原生部署说明](docs/native-deployment.md)。`Dockerfile.ai` 和 `compose.ai.yml` 保留为其他环境的容器部署方式，未在当前主机运行。
 
-本次改造位于 `app-rebuild-20261123` 分支，当前生产前后端均为 `8e4e04e`，公共题库为 `2026.12.04-general.1`。已迁移原账号和公共发布，保留全部 1011 道题；最新更新已在服务器隔离数据库中验证，13 张原有表逐行一致。[个人 AI 设置](docs/personal-ai-settings.md)、[通用面试准备](docs/generic-preparation.md)、[移动端认证修复](docs/mobile-auth-fix.md)、[AI 输入法兼容修复](docs/mobile-ime-check.md)、[首屏布局修复](docs/layout-fix.md)、[检索入口范围调整](docs/search-scope.md)、[AI 输入框回缩修复](docs/composer-resize-fix.md) 和 [连续输出](docs/live-streaming.md) 已上线；输入法文档单独记录实体 iPhone 系统语言键尚未验证的边界。
+本次改造位于 `app-rebuild-20261123` 分支，当前生产前端为 `963aab1`、后端为 `8e4e04e`，公共题库为 `2026.12.04-general.1`。已迁移原账号和公共发布，保留全部 1011 道题；个人设置上线前已在服务器隔离数据库中验证，13 张原有表逐行一致。[独立 AI 会话导航](docs/ai-navigation.md)、[个人 AI 设置](docs/personal-ai-settings.md)、[通用面试准备](docs/generic-preparation.md)、[移动端认证修复](docs/mobile-auth-fix.md)、[AI 输入法兼容修复](docs/mobile-ime-check.md)、[首屏布局修复](docs/layout-fix.md)、[检索入口范围调整](docs/search-scope.md)、[AI 输入框回缩修复](docs/composer-resize-fix.md) 和 [连续输出](docs/live-streaming.md) 已上线；输入法文档单独记录实体 iPhone 系统语言键尚未验证的边界。
 
 - [架构说明](docs/architecture.md)
 - [设计说明](docs/design.md)
