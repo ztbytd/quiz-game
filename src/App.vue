@@ -128,10 +128,7 @@ onUnmounted(() => {
           <strong>知序<span>面试练习</span></strong>
         </div></RouterLink
       >
-      <RouterLink v-if="aiPage" class="ai-back-to-learning" to="/">
-        <AppIcon name="arrow-left" :size="17" /><span>返回学习</span>
-      </RouterLink>
-      <template v-else>
+      <template v-if="!aiPage">
         <div class="nav-caption">学习空间</div>
         <nav class="side-nav" aria-label="主要导航">
           <RouterLink

@@ -666,7 +666,9 @@ onBeforeUnmount(() => {
               placeholder="搜索对话"
               aria-label="搜索对话"
           /></label>
-          <p class="ai-history-label">近期对话</p>
+          <p v-if="ai.conversations.length" class="ai-history-label">
+            近期对话
+          </p>
           <div class="ai-history-items">
             <div
               v-for="c in filtered"
@@ -689,13 +691,22 @@ onBeforeUnmount(() => {
                 <AppIcon name="delete" :size="14" />
               </button>
             </div>
-            <p v-if="!filtered.length" class="muted small">
-              {{ search ? "没有匹配的对话" : "开始一段新对话" }}
-            </p>
+            <div
+              v-if="!filtered.length && !ai.checking"
+              class="ai-history-empty"
+              role="status"
+            >
+              {{ search ? "没有匹配的对话" : "暂无对话" }}
+            </div>
           </div>
         </template>
         <p v-else class="ai-history-guest muted small">登录后保存和管理对话</p>
-        <div id="ai-sidebar-account" class="ai-account-slot"></div></div
+        <div class="ai-history-footer">
+          <RouterLink to="/" class="ai-back-to-learning">
+            <AppIcon name="arrow-left" :size="17" /><span>返回学习</span>
+          </RouterLink>
+          <div id="ai-sidebar-account" class="ai-account-slot"></div>
+        </div></div
     ></Teleport>
     <AppDialog v-model:open="historyOpen" label="会话列表" side="left">
       <section class="ai-history-drawer">
@@ -709,9 +720,6 @@ onBeforeUnmount(() => {
             <AppIcon name="close" />
           </button>
         </header>
-        <RouterLink to="/" class="ai-drawer-back" @click="historyOpen = false"
-          ><AppIcon name="arrow-left" :size="18" />返回学习</RouterLink
-        >
         <template v-if="ai.user"
           ><button
             class="ai-new-chat"
@@ -727,7 +735,9 @@ onBeforeUnmount(() => {
               aria-label="搜索会话"
               placeholder="搜索对话"
           /></label>
-          <p class="ai-history-label">近期对话</p>
+          <p v-if="ai.conversations.length" class="ai-history-label">
+            近期对话
+          </p>
           <div class="ai-history-items">
             <div
               v-for="c in filtered"
@@ -750,13 +760,26 @@ onBeforeUnmount(() => {
                 <AppIcon name="delete" :size="16" />
               </button>
             </div>
-            <p v-if="!filtered.length" class="muted small">
-              {{ search ? "没有匹配的对话" : "开始一段新对话" }}
-            </p>
+            <div
+              v-if="!filtered.length && !ai.checking"
+              class="ai-history-empty"
+              role="status"
+            >
+              {{ search ? "没有匹配的对话" : "暂无对话" }}
+            </div>
           </div>
         </template>
         <p v-else class="ai-history-guest muted small">登录后保存和管理对话</p>
-        <div id="ai-drawer-account" class="ai-account-slot"></div>
+        <div class="ai-history-footer">
+          <RouterLink
+            to="/"
+            class="ai-back-to-learning"
+            @click="historyOpen = false"
+          >
+            <AppIcon name="arrow-left" :size="17" /><span>返回学习</span>
+          </RouterLink>
+          <div id="ai-drawer-account" class="ai-account-slot"></div>
+        </div>
       </section>
     </AppDialog>
     <Teleport
@@ -1340,16 +1363,17 @@ onBeforeUnmount(() => {
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
-  padding: 26px 16px 14px;
-  gap: 12px;
+  padding: 20px 14px 12px;
+  gap: 0;
+  background: #f3f5f0;
 }
 .ai-back-to-learning {
   display: flex;
   align-items: center;
   gap: 9px;
-  min-height: 42px;
+  min-height: 44px;
   padding: 8px 11px;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   color: var(--muted);
   border-radius: 8px;
   flex-shrink: 0;
@@ -1357,16 +1381,6 @@ onBeforeUnmount(() => {
 .ai-back-to-learning:hover {
   color: var(--primary);
   background: #edf1e8;
-}
-.ai-drawer-back {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  margin: -6px 0 14px;
-  color: var(--muted);
-  font-size: 0.875rem;
-  flex-shrink: 0;
 }
 .ai-page {
   height: 100%;
@@ -1480,8 +1494,21 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 .is-ai .brand {
-  margin-bottom: 0;
+  margin-bottom: 22px;
+  padding: 0 10px;
+  gap: 9px;
   flex-shrink: 0;
+}
+.is-ai .brand > img {
+  width: 30px;
+  height: 30px;
+}
+.is-ai .brand strong {
+  font-size: 1.25rem;
+  letter-spacing: 0.03em;
+}
+.is-ai .brand strong span {
+  display: none;
 }
 .ai-header {
   height: 66px;
@@ -1729,26 +1756,40 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 10px;
   align-items: center;
-  border: 0;
+  border: 1px solid #dce3d7;
   border-radius: 8px;
-  background: #e8eee2;
+  background: #fff;
   padding: 10px 13px;
   font-size: 0.875rem;
   text-align: left;
   width: 100%;
-  color: #476244;
+  color: var(--primary);
+  font-weight: 500;
   min-height: 44px;
   flex-shrink: 0;
+}
+.ai-new-chat:hover {
+  background: #fafcf8;
+  border-color: #bccdb8;
 }
 .ai-history-search {
   display: flex;
   gap: 8px;
   align-items: center;
-  margin: 12px 0 16px;
+  margin: 8px 0 20px;
   min-height: 44px;
-  padding: 0 10px;
+  padding: 0 12px;
   flex-shrink: 0;
   color: #87917f;
+  border: 1px solid #e0e6dc;
+  border-radius: 8px;
+  background: #ffffff80;
+}
+.ai-history-search:focus-within {
+  border-color: #a6bca0;
+  outline: 2px solid #b9cdb066;
+  outline-offset: 1px;
+  background: #fff;
 }
 .ai-history-search input {
   border: 0;
@@ -1772,6 +1813,19 @@ onBeforeUnmount(() => {
   flex: 1;
   overscroll-behavior: contain;
   padding-bottom: 8px;
+}
+.ai-history-empty {
+  padding: 20px 10px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.8;
+  text-align: center;
+}
+.ai-history-footer {
+  margin-top: auto;
+  flex-shrink: 0;
+  border-top: 1px solid #dce4d7;
+  padding-top: 8px;
 }
 .ai-history-row {
   display: flex;
@@ -1811,7 +1865,7 @@ onBeforeUnmount(() => {
 .ai-history-drawer {
   width: min(85vw, 320px);
   height: 100dvh;
-  background: #f3f5ed;
+  background: #f3f5f0;
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -1837,13 +1891,9 @@ onBeforeUnmount(() => {
 }
 .ai-account-slot {
   flex-shrink: 0;
-  margin-top: auto;
 }
 .ai-sidebar-account {
   position: relative;
-  border-top: 1px solid var(--border);
-  padding-top: 10px;
-  margin-top: 8px;
 }
 .ai-account-trigger {
   display: flex;
@@ -2174,6 +2224,11 @@ onBeforeUnmount(() => {
   }
   .ai-header-new-chat {
     display: inline-flex;
+  }
+}
+@media (min-width: 1200px) {
+  .ai-side-history .ai-history-search input {
+    font-size: 0.875rem;
   }
 }
 @media (max-width: 700px) {

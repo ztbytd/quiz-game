@@ -39,15 +39,20 @@ async function valueIs(locator, value) {
     "Draft must stay with its conversation",
   );
 }
-async function fixture(page) {
+function fixtureConversation(index) {
+  return {
+    id: "navigation-" + String(index + 1).padStart(2, "0"),
+    title: "会话" + String(index + 1).padStart(2, "0") + "：前端知识讨论",
+    mode: "chat",
+    context: {},
+    updated_at: "2026-12-05T00:00:00Z",
+  };
+}
+async function fixture(page, count = 45) {
   const state = {
-    conversations: Array.from({ length: 45 }, (_, index) => ({
-      id: "navigation-" + String(index + 1).padStart(2, "0"),
-      title: "会话" + String(index + 1).padStart(2, "0") + "：前端知识讨论",
-      mode: "chat",
-      context: {},
-      updated_at: "2026-12-05T00:00:00Z",
-    })),
+    conversations: Array.from({ length: count }, (_, index) =>
+      fixtureConversation(index),
+    ),
     renamed: [],
     deleted: [],
     unexpected: [],
@@ -427,6 +432,143 @@ async function newDraftAndEmbedded(page, state, width) {
   assert.ok(!page.url().includes("#/ai"));
 }
 
+async function sparseHistory(page, state, width, height) {
+  await enter(page);
+  const metrics = [];
+  for (const count of [0, 1]) {
+    if (count) {
+      state.conversations = [fixtureConversation(0)];
+      await page.reload();
+      await editor(page).waitFor();
+    }
+    const history = await openHistory(page, width);
+    const surface = width < 700 ? history : page.locator(".sidebar");
+    const list = history.locator(".ai-history-items");
+    const label = history.locator(".ai-history-label");
+    assert.equal(await history.locator(".ai-history-row").count(), count);
+    assert.equal(
+      await label.isVisible(),
+      count > 0,
+      "Empty history must not display a false section of recent conversations",
+    );
+    if (!count) {
+      await history
+        .locator(".ai-history-empty")
+        .getByText("暂无对话", { exact: true })
+        .waitFor();
+      assert.equal(
+        await history.getByText("开始一段新对话", { exact: true }).count(),
+        0,
+        "Empty guidance must not look like a conversation row",
+      );
+    } else {
+      const search = history.getByRole("textbox", {
+        name: width < 700 ? "搜索会话" : "搜索对话",
+        exact: true,
+      });
+      await search.fill("没有这样的会话");
+      await history
+        .locator(".ai-history-empty")
+        .getByText("没有匹配的对话", { exact: true })
+        .waitFor();
+      assert.equal(await history.locator(".ai-history-row").count(), 0);
+      await search.fill("");
+      await history
+        .getByRole("button", {
+          name: state.conversations[0].title,
+          exact: true,
+        })
+        .waitFor();
+      assert.equal(await history.locator(".ai-history-empty").count(), 0);
+    }
+    const newChat = await history.locator(".ai-new-chat").boundingBox();
+    const searchBox = await history.locator(".ai-history-search").boundingBox();
+    const footer = surface.locator(".ai-history-footer");
+    const account = await footer
+      .getByRole("button", { name: "账号与额度", exact: true })
+      .boundingBox();
+    const back = await footer
+      .getByRole("link", { name: "返回学习", exact: true })
+      .boundingBox();
+    assert.ok(newChat && searchBox && account && back);
+    const gap = searchBox.y - newChat.y - newChat.height;
+    assert.ok(
+      gap >= -1 && gap <= 17,
+      "New chat and search should form one compact action group",
+    );
+    assert.ok(
+      Math.abs(newChat.x - searchBox.x) <= 2 &&
+        Math.abs(newChat.width - searchBox.width) <= 2,
+      "Action and search edges should align",
+    );
+    assert.ok(
+      newChat.height >= 44 && searchBox.height >= 44,
+      "Both top controls should retain touch-sized targets",
+    );
+    assert.ok(
+      newChat.y < 120,
+      "New chat should sit close to the workspace identity",
+    );
+    assert.ok(
+      back.y < account.y &&
+        account.y > height / 2 &&
+        account.y + account.height <= height + 1,
+      "Return and account actions should stay together at the bottom",
+    );
+    assert.ok(
+      await surface.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+      "Sparse history must not create a whole-sidebar scrollbar",
+    );
+    assert.ok(
+      await list.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+      "An empty or single-item history should not need scrolling",
+    );
+    const documentSize = await page.evaluate(() => ({
+      scroll: document.scrollingElement.scrollHeight,
+      client: document.scrollingElement.clientHeight,
+      width: document.scrollingElement.scrollWidth,
+      viewport: innerWidth,
+    }));
+    assert.ok(
+      documentSize.scroll <= documentSize.client + 1 &&
+        documentSize.width <= documentSize.viewport + 1,
+      "The app document must fit the viewport without page scrolling",
+    );
+    if (width >= 700)
+      assert.equal(
+        await surface.locator(".brand strong span").isVisible(),
+        false,
+        "The AI workspace should use a compact brand without its learning subtitle",
+      );
+    metrics.push({
+      count,
+      newChat,
+      searchBox,
+      gap,
+      back,
+      account,
+      documentSize,
+    });
+    await page.screenshot({
+      path: path.join(
+        output,
+        `${engine}-${width}x${height}-history-${count}-full.png`,
+      ),
+    });
+    await surface.screenshot({
+      path: path.join(
+        output,
+        `${engine}-${width}x${height}-history-${count}-sidebar.png`,
+      ),
+    });
+    if (width < 700)
+      await page
+        .getByRole("button", { name: "关闭会话列表", exact: true })
+        .click();
+  }
+  state.sparseMetrics = metrics;
+}
+
 (async () => {
   fs.mkdirSync(output, { recursive: true });
   assert.ok(
@@ -457,6 +599,11 @@ async function newDraftAndEmbedded(page, state, width) {
           run: historyActions,
         },
         { name: "new-chat-drafts-and-embedded-ai", run: newDraftAndEmbedded },
+        {
+          name: "empty-and-single-history-visual-hierarchy",
+          run: sparseHistory,
+          count: 0,
+        },
       ].filter((test) => !filter || test.name.includes(filter))) {
         const context = await browser.newContext({
           viewport,
@@ -466,15 +613,20 @@ async function newDraftAndEmbedded(page, state, width) {
         });
         const page = await context.newPage();
         page.setDefaultTimeout(10000);
-        const state = await fixture(page);
+        const state = await fixture(page, test.count ?? 45);
         try {
           if (test.run === geometry)
             await geometry(page, viewport.width, viewport.height);
-          else await test.run(page, state, viewport.width);
+          else await test.run(page, state, viewport.width, viewport.height);
           assert.deepEqual(state.unexpected, []);
           assert.deepEqual(state.errors, []);
           assert.equal(state.modelCalls, 0);
-          results.push({ ...viewport, name: test.name, ok: true });
+          results.push({
+            ...viewport,
+            name: test.name,
+            ok: true,
+            ...(state.sparseMetrics ? { metrics: state.sparseMetrics } : {}),
+          });
           console.log(
             `PASS ai navigation ${engine} ${viewport.width}x${viewport.height} ${test.name}`,
           );
