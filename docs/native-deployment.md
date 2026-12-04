@@ -107,3 +107,5 @@ pg_restore --list /var/backups/zhixu/对应文件.dump
 2026 年 12 月 5 日，静态前端更新为 `963aab1be2028b9540db4bceb4b5d9df5b23074c`。AI 会话侧栏与学习导航分开，新对话固定在会话区顶部、账号与设置固定在底部；手机采用显式新对话按钮和独立历史抽屉。
 
 本次只原子替换静态资源，41 个文件哈希逐项一致，上一版保留于 `/var/www/.quiz-before-963aab1be202`。后端仍为 `8e4e04e`，API、Caddy、Nginx、PostgreSQL 均正常运行，未重启后台或迁移数据库。严格 HTTPS 的版本与健康检查通过，线上 WebKit 导航专项 9/9 通过。检查范围见 [AI 会话导航](ai-navigation.md)。
+
+同日侧栏视觉修订更新前端至 `c41e772cda1dd07d2baabd28d13e6ea6a5cb3793`：简化品牌、收紧新建和搜索区域，将返回学习移至底部，并区分空历史与搜索无结果。41 个静态文件哈希一致，旧版保留于 `/var/www/.quiz-before-c41e772cda1d`；后端未重启，题库和数据未变。线上严格 HTTPS 版本与健康状态正常，WebKit 手机及桌面的空/单会话检查通过。
