@@ -165,6 +165,7 @@ export interface Conversation {
 }
 export interface AiMessage {
   id: string;
+  sequence?: string;
   role: "user" | "assistant";
   text: string;
   result?: Assessment;

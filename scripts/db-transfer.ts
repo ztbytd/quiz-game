@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Database, Sql } from "../server/db.ts";
 import { migrate } from "../server/db.ts";
+import { repairHistorySequence } from "../server/history-schema.ts";
 
 type Table = {
   name: string;
@@ -10,7 +11,8 @@ type Table = {
   textCast?: readonly string[];
 };
 
-// Version 2 adds account AI settings; explicit columns and dependency order are fixed.
+// Version 3 adds stable message sequence values; catalog metadata is rebuilt.
+const auxiliaryTables = ["conversation_catalogs"];
 export const transferTables: readonly Table[] = [
   {
     name: "users",
@@ -77,10 +79,11 @@ export const transferTables: readonly Table[] = [
       "result",
       "run_id",
       "created_at",
+      "sequence",
     ],
     order: ["id"],
     json: ["result"],
-    textCast: ["created_at"],
+    textCast: ["created_at", "sequence"],
   },
   {
     name: "usage",
@@ -158,14 +161,14 @@ export class TransferError extends Error {
 export type Rows = Record<string, Array<Record<string, unknown>>>;
 export interface TransferPayload {
   format: "zhixu-offline-db-transfer";
-  version: 2;
+  version: 3;
   exportedAt: string;
   sessionsExcluded: true;
   tables: Rows;
 }
 export interface TransferEnvelope {
   payload:
-    TransferPayload | (Omit<TransferPayload, "version"> & { version: 1 });
+    TransferPayload | (Omit<TransferPayload, "version"> & { version: 1 | 2 });
   sha256: string;
 }
 
@@ -192,6 +195,55 @@ export const checksum = (value: unknown) =>
 export const rowsChecksum = (rows: Array<Record<string, unknown>>) =>
   checksum(rows.map((row) => canonical(row)).sort());
 
+function timestampMicros(value: unknown): bigint {
+  if (typeof value !== "string")
+    throw new TransferError("INVALID_MESSAGE_TIME");
+  const parts =
+    /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}(?::?\d{2})?)$/.exec(
+      value,
+    );
+  if (!parts) throw new TransferError("INVALID_MESSAGE_TIME");
+  let zone = parts[4]!;
+  if (/^[+-]\d{2}$/.test(zone)) zone += ":00";
+  if (/^[+-]\d{4}$/.test(zone)) zone = zone.slice(0, 3) + ":" + zone.slice(3);
+  const milliseconds = Date.parse(parts[1] + "T" + parts[2] + zone);
+  if (!Number.isFinite(milliseconds))
+    throw new TransferError("INVALID_MESSAGE_TIME");
+  return BigInt(milliseconds) * 1000n + BigInt((parts[3] || "").padEnd(6, "0"));
+}
+
+function legacyMessages(value: unknown): Array<Record<string, unknown>> {
+  if (!Array.isArray(value)) throw new TransferError("INVALID_ROWS");
+  const columns = transferTables
+    .find((table) => table.name === "messages")!
+    .columns.filter((column) => column !== "sequence");
+  const times = new Map<Record<string, unknown>, bigint>();
+  for (const row of value) {
+    if (
+      !row ||
+      Array.isArray(row) ||
+      typeof row !== "object" ||
+      canonical(Object.keys(row).sort()) !== canonical([...columns].sort()) ||
+      typeof row.id !== "string"
+    )
+      throw new TransferError("UNEXPECTED_COLUMNS");
+    times.set(row, timestampMicros(row.created_at));
+  }
+  const ordered = [...value].sort((left, right) => {
+    const a = times.get(left)!,
+      b = times.get(right)!;
+    return a === b
+      ? Buffer.compare(Buffer.from(left.id), Buffer.from(right.id))
+      : a < b
+        ? -1
+        : 1;
+  });
+  const sequence = new Map(
+    ordered.map((row, index) => [row, String(index + 1)]),
+  );
+  return value.map((row) => ({ ...row, sequence: sequence.get(row)! }));
+}
+
 export function validateEnvelope(value: unknown): TransferPayload {
   const envelope = value as TransferEnvelope;
   if (
@@ -205,7 +257,7 @@ export function validateEnvelope(value: unknown): TransferPayload {
   if (
     !payload ||
     payload.format !== "zhixu-offline-db-transfer" ||
-    (payload.version !== 1 && payload.version !== 2) ||
+    ![1, 2, 3].includes(payload.version) ||
     payload.sessionsExcluded !== true ||
     typeof payload.exportedAt !== "string" ||
     !Number.isFinite(Date.parse(payload.exportedAt)) ||
@@ -217,21 +269,24 @@ export function validateEnvelope(value: unknown): TransferPayload {
     throw new TransferError("CHECKSUM_MISMATCH");
   const expected = transferTables
     .filter(
-      (table) => payload.version === 2 || table.name !== "user_ai_settings",
+      (table) => payload.version !== 1 || table.name !== "user_ai_settings",
     )
     .map((table) => table.name)
     .sort();
   if (canonical(Object.keys(payload.tables).sort()) !== canonical(expected))
     throw new TransferError("UNEXPECTED_TABLES");
-  // Verify the original v1 bytes before adding the newly introduced empty table.
+  // Verify original bytes before adding optional tables or message sequence values.
   // Keep the caller's envelope unchanged, including its original checksum.
   const normalized: TransferPayload = {
     ...payload,
-    version: 2,
-    tables:
-      payload.version === 1
-        ? { ...payload.tables, user_ai_settings: [] }
-        : payload.tables,
+    version: 3,
+    tables: {
+      ...payload.tables,
+      ...(payload.version === 1 ? { user_ai_settings: [] } : {}),
+      ...(payload.version < 3
+        ? { messages: legacyMessages(payload.tables.messages) }
+        : {}),
+    },
   };
   for (const table of transferTables) {
     const rows = normalized.tables[table.name];
@@ -257,6 +312,17 @@ export function validateEnvelope(value: unknown): TransferPayload {
       }
     }
   }
+  const sequences = new Set<string>();
+  for (const row of normalized.tables.messages) {
+    if (
+      typeof row.sequence !== "string" ||
+      !/^[1-9]\d{0,18}$/.test(row.sequence) ||
+      BigInt(row.sequence) > 9223372036854775807n ||
+      sequences.has(row.sequence)
+    )
+      throw new TransferError("INVALID_MESSAGE_SEQUENCE");
+    sequences.add(row.sequence);
+  }
   if (
     normalized.tables.runs.some(
       (row) => row.status === "queued" || row.status === "running",
@@ -275,12 +341,16 @@ export async function assertKnownTables(db: Sql, allowMissing = false) {
   const expected = [
     ...transferTables.map((table) => table.name),
     "sessions",
+    ...auxiliaryTables,
   ].sort();
   if (
     names.some((name) => !expected.includes(name)) ||
     (!allowMissing &&
       expected.some(
-        (name) => name !== "user_ai_settings" && !names.includes(name),
+        (name) =>
+          name !== "user_ai_settings" &&
+          !auxiliaryTables.includes(name) &&
+          !names.includes(name),
       ))
   )
     throw new TransferError("UNEXPECTED_DATABASE_SCHEMA");
@@ -289,6 +359,12 @@ export async function assertKnownTables(db: Sql, allowMissing = false) {
 
 export async function readTables(db: Sql): Promise<Rows> {
   const present = new Set(await assertKnownTables(db));
+  const hasSequence =
+    (
+      await db.query(
+        "SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='messages' AND column_name='sequence'",
+      )
+    ).rows.length > 0;
   const tables: Rows = Object.create(null);
   for (const table of transferTables) {
     // Offline exports must not migrate or otherwise write to a legacy source.
@@ -297,9 +373,11 @@ export async function readTables(db: Sql): Promise<Rows> {
       continue;
     }
     const columns = table.columns.map((column) =>
-      table.textCast?.includes(column) || table.json?.includes(column)
-        ? `${column}::text AS ${column}`
-        : column,
+      table.name === "messages" && column === "sequence" && !hasSequence
+        ? 'row_number() OVER (ORDER BY created_at,id COLLATE "C")::text AS sequence'
+        : table.textCast?.includes(column) || table.json?.includes(column)
+          ? `${column}::text AS ${column}`
+          : column,
     );
     tables[table.name] = (
       await db.query(
@@ -374,7 +452,7 @@ export async function restoreIntoEmpty(db: Database, payload: TransferPayload) {
   return db.transaction(async (tx) => {
     await tx.query("SELECT pg_advisory_xact_lock(764121,1)");
     await tx.query(
-      `LOCK TABLE ${[...transferTables.map((table) => table.name), "sessions"].join(",")} IN ACCESS EXCLUSIVE MODE`,
+      `LOCK TABLE ${[...transferTables.map((table) => table.name), "sessions", ...auxiliaryTables].join(",")} IN ACCESS EXCLUSIVE MODE`,
     );
     await tx.query("SET LOCAL TIME ZONE 'UTC'");
     await tx.query("SET LOCAL datestyle = 'ISO, YMD'");
@@ -421,6 +499,7 @@ export async function restoreIntoEmpty(db: Database, payload: TransferPayload) {
         `ALTER SEQUENCE ${name}_id_seq RESTART WITH ${next.toString()}`,
       );
     }
+    await repairHistorySequence(tx);
     return statistics(restored);
   });
 }

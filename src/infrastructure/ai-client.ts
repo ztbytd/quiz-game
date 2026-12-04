@@ -6,6 +6,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public code?: string,
   ) {
     super(message);
   }
@@ -38,7 +39,7 @@ export async function api<T = any>(
     throw new ApiError(503, "AI 服务尚未启动，题库和本机练习仍可使用");
   const data = await response.json();
   if (!response.ok)
-    throw new ApiError(response.status, data.error || "请求失败");
+    throw new ApiError(response.status, data.error || "请求失败", data.code);
   if (data.csrf) csrf = data.csrf;
   return data;
 }
@@ -46,6 +47,7 @@ export interface Identity {
   user: AiUser;
   enabled: boolean;
   csrf: string;
+  capabilities?: { conversationHistory?: number };
 }
 export const clearIdentity = () => {
   csrf = "";

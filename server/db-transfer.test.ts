@@ -28,7 +28,7 @@ async function fixture(
 
 const payloadFor = (tables: Rows): TransferPayload => ({
   format: "zhixu-offline-db-transfer",
-  version: 2,
+  version: 3,
   exportedAt: "2026-12-05T00:00:00.000Z",
   sessionsExcluded: true,
   tables,
@@ -47,7 +47,7 @@ async function addUser(db: Database) {
   );
 }
 
-test("v2 transfers personal AI ciphertext unchanged and decrypts with the separately retained key", async (t) => {
+test("v3 transfers personal AI ciphertext and message order unchanged", async (t) => {
   const source = await fixture(t);
   await addUser(source);
   await source.query(
@@ -77,7 +77,7 @@ test("v2 transfers personal AI ciphertext unchanged and decrypts with the separa
   assert.equal(typeof originalSettings.updated_at, "string");
   assert.equal(originalSettings.owner, "learner");
   const envelope = envelopeFor(payloadFor(tables));
-  assert.equal(envelope.payload.version, 2);
+  assert.equal(envelope.payload.version, 3);
   assert.equal(JSON.stringify(envelope).includes(apiKey), false);
   assert.equal(JSON.stringify(envelope).includes(encryptionKey), false);
 
@@ -88,6 +88,23 @@ test("v2 transfers personal AI ciphertext unchanged and decrypts with the separa
   const restoredTables = await readTables(target);
   assert.deepEqual(restoredTables, tables);
   assert.deepEqual(restoredTables.user_ai_settings[0], originalSettings);
+  assert.equal(Object.hasOwn(tables, "conversation_catalogs"), false);
+  assert.equal(
+    (
+      await target.query(
+        "SELECT count(*)::int AS n FROM conversation_catalogs WHERE owner='learner'",
+      )
+    ).rows[0].n,
+    1,
+  );
+  const max = BigInt(String(tables.messages[0]!.sequence));
+  const inserted = await target.query(
+    "INSERT INTO messages(id,conversation_id,role,text) VALUES('next-message','conversation','user','继续') RETURNING sequence::text AS sequence",
+  );
+  assert.ok(
+    BigInt(inserted.rows[0].sequence) > max,
+    "legacy insert without sequence remains safe after restore",
+  );
   let selected: ProviderConfig | undefined;
   const restoredSettings = createAiSettings({
     db: target,
@@ -127,7 +144,7 @@ test("legacy source export and v1 import add only an empty AI settings table wit
   const legacy = envelopeFor({ ...payloadFor(legacyTables), version: 1 });
   const unchanged = JSON.stringify(legacy);
   const normalized = validateEnvelope(legacy);
-  assert.equal(normalized.version, 2);
+  assert.equal(normalized.version, 3);
   assert.deepEqual(normalized.tables.user_ai_settings, []);
   assert.equal(JSON.stringify(legacy), unchanged);
   assert.equal(Object.hasOwn(legacy.payload.tables, "user_ai_settings"), false);
@@ -151,6 +168,74 @@ test("legacy source export and v1 import add only an empty AI settings table wit
   const missingV2 = envelopeFor(payloadFor(legacyTables));
   assert.throws(
     () => validateEnvelope(missingV2),
+    hasCode("UNEXPECTED_TABLES"),
+  );
+});
+
+test("v2 and legacy source exports preserve microsecond message order without writing the source", async (t) => {
+  const source = await fixture(t);
+  await addUser(source);
+  await source.query(
+    "INSERT INTO conversations(id,owner,title,mode) VALUES('conversation','learner','旧对话','chat')",
+  );
+  await source.query(
+    "INSERT INTO messages(id,conversation_id,role,text,created_at) VALUES('later','conversation','assistant','后一句','2026-12-05 08:00:00.000002+08'),('earlier','conversation','user','先一句','2026-12-05 00:00:00.000001+00')",
+  );
+  await source.query("ALTER TABLE messages DROP COLUMN sequence");
+  const tables = await readTables(source);
+  assert.equal(
+    tables.messages.find((row) => row.id === "earlier")!.sequence,
+    "1",
+  );
+  assert.equal(
+    tables.messages.find((row) => row.id === "later")!.sequence,
+    "2",
+  );
+  assert.equal(
+    (
+      await source.query(
+        "SELECT 1 FROM information_schema.columns WHERE table_name='messages' AND column_name='sequence'",
+      )
+    ).rows.length,
+    0,
+  );
+  const oldTables = structuredClone(tables);
+  oldTables.messages = oldTables.messages.map((row) => {
+    const copy = { ...row };
+    delete copy.sequence;
+    return copy;
+  });
+  const legacy = envelopeFor({ ...payloadFor(oldTables), version: 2 });
+  const bytes = JSON.stringify(legacy);
+  const normalized = validateEnvelope(legacy);
+  assert.equal(JSON.stringify(legacy), bytes);
+  assert.deepEqual(normalized.tables.messages, tables.messages);
+  const target = await fixture(t, false);
+  await restoreIntoEmpty(target, normalized);
+  assert.deepEqual(await readTables(target), tables);
+  const appended = await target.query(
+    "INSERT INTO messages(id,conversation_id,role,text) VALUES('after-import','conversation','user','新消息') RETURNING sequence::text AS sequence",
+  );
+  assert.equal(appended.rows[0].sequence, "3");
+  for (const sequence of ["0", "-1", "9223372036854775808", "1.2"]) {
+    const invalid = structuredClone(normalized);
+    invalid.tables.messages[0]!.sequence = sequence;
+    assert.throws(
+      () => validateEnvelope(envelopeFor(invalid)),
+      hasCode("INVALID_MESSAGE_SEQUENCE"),
+    );
+  }
+  const duplicate = structuredClone(normalized);
+  duplicate.tables.messages[1]!.sequence =
+    duplicate.tables.messages[0]!.sequence;
+  assert.throws(
+    () => validateEnvelope(envelopeFor(duplicate)),
+    hasCode("INVALID_MESSAGE_SEQUENCE"),
+  );
+  const unknownMetadata = structuredClone(normalized);
+  unknownMetadata.tables.conversation_catalogs = [];
+  assert.throws(
+    () => validateEnvelope(envelopeFor(unknownMetadata)),
     hasCode("UNEXPECTED_TABLES"),
   );
 });

@@ -39,6 +39,11 @@ import { initializeContent, lockPublicContent } from "./content-upgrades.ts";
 import { createStructuredReader, jsonRepairPrompt } from "./structured.ts";
 import type { Complete, ProviderConfig } from "./provider.ts";
 import { createAiSettings, AiSettingsError } from "./ai-settings.ts";
+import {
+  createConversationHistory,
+  historyCapabilities,
+  HistoryError,
+} from "./conversation-history.ts";
 import { LiveSseWriter, RunStreamHub, TextCheckpoint } from "./run-stream.ts";
 import type { Publication } from "./run-stream.ts";
 import type { ServerResponse } from "node:http";
@@ -97,6 +102,7 @@ export async function createApp(options: AppOptions) {
   );
   await initializeContent(db, seed);
   const app = Fastify({ bodyLimit: 100_000, logger: false });
+  const history = createConversationHistory(db);
   const aiSettings = createAiSettings({
     db,
     complete: options.complete,
@@ -117,10 +123,13 @@ export async function createApp(options: AppOptions) {
     const status = e instanceof ZodError ? 400 : e.statusCode || 500;
     reply.status(status).send({
       error:
-        status >= 500 && !(e instanceof AiSettingsError)
+        status >= 500 &&
+        !(e instanceof AiSettingsError) &&
+        !(e instanceof HistoryError)
           ? "服务暂时无法完成请求，请稍后重试"
           : e.message,
       requestId: _req.id,
+      ...(e instanceof HistoryError ? { code: e.code } : {}),
     });
   });
   async function auth(req: any) {
@@ -189,6 +198,7 @@ export async function createApp(options: AppOptions) {
       user: { id: user.id, username: user.username, role: user.role },
       csrf,
       enabled: await aiSettings.enabled(user.id),
+      capabilities: historyCapabilities,
     };
   }
   app.get(prefix + "/health", async () => {
@@ -241,6 +251,7 @@ export async function createApp(options: AppOptions) {
     user: { id: req.user.id, username: req.user.username, role: req.user.role },
     csrf: req.user.csrf,
     enabled: await aiSettings.enabled(req.user.id),
+    capabilities: historyCapabilities,
   }));
   app.get(prefix + "/ai-settings", async (req: any) =>
     aiSettings.status(req.user.id),
@@ -306,14 +317,18 @@ export async function createApp(options: AppOptions) {
       bank: release.bank,
     };
   });
-  app.get(prefix + "/conversations", async (req: any) => ({
-    items: (
-      await db.query(
-        "SELECT * FROM conversations WHERE owner=$1 ORDER BY updated_at DESC LIMIT 100",
-        [req.user.id],
-      )
-    ).rows,
-  }));
+  app.get(prefix + "/conversations", async (req: any) => {
+    if (Object.keys(req.query).length)
+      return history.list(req.user.id, req.query);
+    return {
+      items: (
+        await db.query(
+          "SELECT * FROM conversations WHERE owner=$1 ORDER BY updated_at DESC LIMIT 100",
+          [req.user.id],
+        )
+      ).rows,
+    };
+  });
   app.post(prefix + "/conversations", async (req: any) => {
     const b = conversationInput.parse(req.body);
     let question: any;
@@ -411,6 +426,9 @@ export async function createApp(options: AppOptions) {
       ).rows,
     };
   });
+  app.get(prefix + "/conversations/:id/messages", async (req: any) =>
+    history.messages(req.user.id, req.params.id, req.query),
+  );
   app.patch(prefix + "/conversations/:id", async (req: any) => {
     await ownConversation(req.user.id, req.params.id);
     const b = z.object({ title: z.string().min(1).max(80) }).parse(req.body);

@@ -21,12 +21,19 @@ import type {
   Candidate,
   InterviewOptions,
 } from "../../packages/contracts/ai";
+import {
+  mergeConversationPages,
+  mergeMessagePages,
+  type ConversationPage,
+  type HistoryConversation,
+  type MessagePage,
+} from "../domain/history";
 export const useAiStore = defineStore("ai", () => {
   const user = ref<AiUser>(),
     enabled = ref(false),
     checking = ref(true),
     error = ref(""),
-    conversations = ref<Conversation[]>([]),
+    conversations = ref<HistoryConversation[]>([]),
     current = ref<Conversation>(),
     messages = ref<AiMessage[]>([]),
     run = ref<RunSnapshot>(),
@@ -36,6 +43,36 @@ export const useAiStore = defineStore("ai", () => {
     usage = ref({ consumed: 0, reserved: 0, limit: 0 }),
     sending = ref(false),
     busy = ref(false);
+  const historySupported = ref(false),
+    historyLoading = ref(false),
+    historyError = ref(""),
+    historyChanged = ref(false),
+    historyHasMore = ref(false),
+    historyQuery = ref(""),
+    messageLoading = ref<"older" | "newer" | "">(""),
+    messageError = ref(""),
+    conversationUnavailable = ref(false),
+    hasOlderMessages = ref(false),
+    hasNewerMessages = ref(false);
+  let historyCursor: string | null = null,
+    historyRevision = "",
+    historyGeneration = "",
+    historyRequest = 0,
+    messageRequest = 0,
+    historyController: AbortController | undefined,
+    historyInitialized = false,
+    messageController: AbortController | undefined,
+    previousMessageCursor: string | null = null,
+    nextMessageCursor: string | null = null;
+  type HistoryCache = {
+    items: HistoryConversation[];
+    cursor: string | null;
+    hasMore: boolean;
+    revision: string;
+    generation: string;
+    changed: boolean;
+  };
+  let defaultHistory: HistoryCache | undefined;
   const active = computed(
     () => !!run.value && ["queued", "running"].includes(run.value.status),
   );
@@ -57,10 +94,173 @@ export const useAiStore = defineStore("ai", () => {
   }
   function stopSubscription() {
     viewVersion++;
+    messageController?.abort();
     closeSubscription();
   }
   function report(e: unknown) {
     error.value = e instanceof Error ? e.message : "请求失败，请重试";
+  }
+  function cancelHistoryRequests() {
+    historyRequest++;
+    historyController?.abort();
+    historyLoading.value = false;
+  }
+  function saveDefaultHistory() {
+    if (historyQuery.value || !historyInitialized) return;
+    defaultHistory = {
+      items: [...conversations.value],
+      cursor: historyCursor,
+      hasMore: historyHasMore.value,
+      revision: historyRevision,
+      generation: historyGeneration,
+      changed: historyChanged.value,
+    };
+  }
+  function resetHistory() {
+    cancelHistoryRequests();
+    defaultHistory = undefined;
+    historyInitialized = false;
+    conversations.value = [];
+    historyQuery.value = "";
+    historyCursor = null;
+    historyRevision = historyGeneration = "";
+    historyHasMore.value = historyChanged.value = false;
+    historyError.value = "";
+  }
+  function markHistoryChanged() {
+    if (!historySupported.value) return;
+    if (historyInitialized) historyChanged.value = true;
+    if (defaultHistory) defaultHistory.changed = true;
+  }
+  async function loadHistory(append = false) {
+    if (!historySupported.value || !user.value) return;
+    if (
+      append &&
+      (historyLoading.value || historyChanged.value || !historyHasMore.value)
+    )
+      return;
+    cancelHistoryRequests();
+    const request = historyRequest,
+      owner = user.value.id,
+      query = historyQuery.value;
+    historyController = new AbortController();
+    historyLoading.value = true;
+    historyError.value = "";
+    const params = new URLSearchParams({ limit: "30" });
+    if (query) params.set("q", query);
+    if (append && historyCursor) params.set("cursor", historyCursor);
+    const valid = () =>
+      request === historyRequest &&
+      owner === user.value?.id &&
+      query === historyQuery.value;
+    try {
+      const page = await api<ConversationPage>("/conversations?" + params, {
+        signal: AbortSignal.any([
+          historyController.signal,
+          AbortSignal.timeout(8000),
+        ]),
+      });
+      if (!valid()) return;
+      conversations.value = append
+        ? mergeConversationPages(conversations.value, page.items)
+        : page.items;
+      historyCursor = page.nextCursor;
+      historyHasMore.value = page.hasMore;
+      historyRevision = page.listRevision;
+      historyGeneration = page.generation;
+      if (
+        query &&
+        defaultHistory &&
+        (defaultHistory.revision !== page.listRevision ||
+          defaultHistory.generation !== page.generation)
+      )
+        defaultHistory.changed = true;
+      historyChanged.value = false;
+      historyInitialized = true;
+      saveDefaultHistory();
+    } catch (cause) {
+      if (!valid()) return;
+      if (cause instanceof ApiError && cause.code === "LIST_CHANGED") {
+        historyChanged.value = true;
+        if (defaultHistory && !query) defaultHistory.changed = true;
+      } else
+        historyError.value =
+          cause instanceof Error ? cause.message : "会话读取失败，请重试。";
+    } finally {
+      if (valid()) historyLoading.value = false;
+    }
+  }
+  async function searchHistory(query: string) {
+    if (!historySupported.value) return;
+    saveDefaultHistory();
+    cancelHistoryRequests();
+    historyQuery.value = query.trim();
+    historyError.value = "";
+    if (!historyQuery.value && defaultHistory) {
+      const cached = defaultHistory;
+      conversations.value = [...cached.items];
+      historyCursor = cached.cursor;
+      historyHasMore.value = cached.hasMore;
+      historyRevision = cached.revision;
+      historyGeneration = cached.generation;
+      historyChanged.value = cached.changed;
+      return;
+    }
+    historyCursor = null;
+    historyHasMore.value = historyChanged.value = false;
+    conversations.value = [];
+    await loadHistory();
+  }
+  async function refreshHistory() {
+    if (historySupported.value) await loadHistory();
+    else await refresh();
+  }
+  async function refreshConversationList() {
+    if (!historySupported.value) {
+      const owner = user.value?.id;
+      const list = await api<{ items: Conversation[] }>("/conversations");
+      if (owner === user.value?.id) conversations.value = list.items;
+      return;
+    }
+    if (!historyInitialized) return loadHistory();
+    // Keep an expanded list and the user's search; refresh explicitly after mutations.
+    const query = historyQuery.value,
+      owner = user.value?.id,
+      request = historyRequest;
+    const params = new URLSearchParams({ limit: "30" });
+    if (query) params.set("q", query);
+    const page = await api<ConversationPage>("/conversations?" + params);
+    if (
+      owner !== user.value?.id ||
+      request !== historyRequest ||
+      query !== historyQuery.value
+    )
+      return;
+    if (!query && conversations.value.length <= 30 && !historyLoading.value) {
+      conversations.value = page.items;
+      historyCursor = page.nextCursor;
+      historyHasMore.value = page.hasMore;
+      historyRevision = page.listRevision;
+      historyGeneration = page.generation;
+      historyChanged.value = false;
+      saveDefaultHistory();
+      return;
+    }
+    if (
+      page.listRevision !== historyRevision ||
+      page.generation !== historyGeneration
+    )
+      markHistoryChanged();
+  }
+  function applyIdentity(me: Identity) {
+    const supported = me.capabilities?.conversationHistory === 1;
+    if (user.value?.id !== me.user.id || historySupported.value !== supported)
+      newChat();
+    if (user.value?.id !== me.user.id || historySupported.value !== supported)
+      resetHistory();
+    user.value = me.user;
+    enabled.value = me.enabled;
+    historySupported.value = supported;
   }
   let initPromise: Promise<void> | undefined;
   function init() {
@@ -74,8 +274,7 @@ export const useAiStore = defineStore("ai", () => {
       const me = await api<Identity>("/me");
       if (useLearningStore().accountId !== me.user.id)
         await clearPersonal(useLearningStore().accountId || "guest", false);
-      user.value = me.user;
-      enabled.value = me.enabled;
+      applyIdentity(me);
       await Promise.all([refresh(), syncPersonal(me.user.id)]);
       await useLearningStore().switchAccount(me.user.id);
     } catch (e) {
@@ -84,18 +283,21 @@ export const useAiStore = defineStore("ai", () => {
           await clearPersonal(useLearningStore().accountId);
         await useLearningStore().switchAccount("");
         user.value = undefined;
+        resetHistory();
+        historySupported.value = false;
+        newChat();
       } else report(e);
     } finally {
       checking.value = false;
     }
   }
   async function refresh() {
-    const [list, budget] = await Promise.all([
-      api("/conversations"),
+    const owner = user.value?.id;
+    const [, budget] = await Promise.all([
+      refreshConversationList(),
       api("/usage"),
     ]);
-    conversations.value = list.items;
-    usage.value = budget;
+    if (owner === user.value?.id) usage.value = budget;
   }
   async function login(
     username: string,
@@ -112,8 +314,7 @@ export const useAiStore = defineStore("ai", () => {
           body: { username, password, ...(invitation ? { invitation } : {}) },
         },
       );
-      user.value = me.user;
-      enabled.value = me.enabled;
+      applyIdentity(me);
       await clearPersonal(useLearningStore().accountId || "guest", false);
       await Promise.all([refresh(), syncPersonal(me.user.id)]);
       await useLearningStore().switchAccount(me.user.id);
@@ -126,13 +327,15 @@ export const useAiStore = defineStore("ai", () => {
   async function logout() {
     await api("/auth/logout", { method: "POST" });
     stopSubscription();
+    resetMessageWindow();
     const previousUser = user.value?.id;
     await clearPersonal(previousUser);
     await useLearningStore().switchAccount("");
     user.value = undefined;
     current.value = undefined;
     messages.value = [];
-    conversations.value = [];
+    resetHistory();
+    historySupported.value = false;
     run.value = undefined;
     candidates.value = [];
     for (const key of Object.keys(localStorage))
@@ -144,16 +347,80 @@ export const useAiStore = defineStore("ai", () => {
         localStorage.removeItem(key);
     clearIdentity();
   }
-  async function open(conversationId: string) {
+  function resetMessageWindow() {
+    messageRequest++;
+    messageController?.abort();
+    previousMessageCursor = nextMessageCursor = null;
+    hasOlderMessages.value = hasNewerMessages.value = false;
+    messageLoading.value = "";
+    messageError.value = "";
+  }
+  async function readConversation(
+    conversationId: string,
+    around?: string,
+    signal?: AbortSignal,
+  ): Promise<MessagePage> {
+    const path = `/conversations/${encodeURIComponent(conversationId)}`;
+    if (!historySupported.value) {
+      const data = await api(path, { signal });
+      return {
+        ...data,
+        previousCursor: null,
+        nextCursor: null,
+        hasOlder: false,
+        hasNewer: false,
+      };
+    }
+    const params = new URLSearchParams({ limit: "40" });
+    if (around) params.set("around", around);
+    return api<MessagePage>(path + "/messages?" + params, { signal });
+  }
+  function replaceMessageWindow(data: MessagePage) {
+    current.value = data.conversation;
+    messages.value = data.messages;
+    previousMessageCursor = data.previousCursor;
+    nextMessageCursor = data.nextCursor;
+    hasOlderMessages.value = data.hasOlder;
+    hasNewerMessages.value = data.hasNewer;
+  }
+  function mergeLatestWindow(data: MessagePage) {
+    const wasEmpty = !messages.value.length;
+    current.value = data.conversation;
+    if (!historySupported.value) messages.value = data.messages;
+    else if (!hasNewerMessages.value) {
+      messages.value = mergeMessagePages(messages.value, data.messages);
+      nextMessageCursor = data.nextCursor;
+      hasNewerMessages.value = data.hasNewer;
+      if (wasEmpty) {
+        previousMessageCursor = data.previousCursor;
+        hasOlderMessages.value = data.hasOlder;
+      }
+    }
+    const row = conversations.value.find(
+      (item) => item.id === data.conversation.id,
+    );
+    if (row) Object.assign(row, data.conversation);
+  }
+  async function open(conversationId: string, around?: string) {
     const view = ++viewVersion;
+    resetMessageWindow();
+    messageController = new AbortController();
     closeSubscription();
+    current.value = undefined;
+    messages.value = [];
+    run.value = undefined;
+    conversationUnavailable.value = true;
     error.value = "";
     busy.value = true;
     try {
-      const data = await api(`/conversations/${conversationId}`);
+      const data = await readConversation(
+        conversationId,
+        around,
+        AbortSignal.any([messageController.signal, AbortSignal.timeout(8000)]),
+      );
       if (view !== viewVersion) return;
-      current.value = data.conversation;
-      messages.value = data.messages;
+      replaceMessageWindow(data);
+      conversationUnavailable.value = false;
       run.value = undefined;
       // Runs arrive newest first; a successful reply supersedes older failures.
       const latest: AiRun | undefined = data.runs[0];
@@ -170,12 +437,113 @@ export const useAiStore = defineStore("ai", () => {
       if (view === viewVersion) busy.value = false;
     }
   }
+  async function loadMessages(direction: "older" | "newer") {
+    const conversationId = current.value?.id;
+    if (!historySupported.value || !conversationId || messageLoading.value)
+      return;
+    const cursor =
+      direction === "older" ? previousMessageCursor : nextMessageCursor;
+    if (!cursor) return;
+    const view = viewVersion,
+      owner = user.value?.id,
+      request = ++messageRequest;
+    messageController?.abort();
+    messageController = new AbortController();
+    messageLoading.value = direction;
+    messageError.value = "";
+    try {
+      const params = new URLSearchParams({
+        limit: "40",
+        [direction === "older" ? "before" : "after"]: cursor,
+      });
+      const data = await api<MessagePage>(
+        `/conversations/${encodeURIComponent(conversationId)}/messages?` +
+          params,
+        {
+          signal: AbortSignal.any([
+            messageController.signal,
+            AbortSignal.timeout(8000),
+          ]),
+        },
+      );
+      if (
+        view !== viewVersion ||
+        request !== messageRequest ||
+        owner !== user.value?.id ||
+        current.value?.id !== conversationId
+      )
+        return;
+      messages.value = mergeMessagePages(messages.value, data.messages);
+      current.value = data.conversation;
+      if (direction === "older") {
+        previousMessageCursor = data.previousCursor;
+        hasOlderMessages.value = data.hasOlder;
+      } else {
+        nextMessageCursor = data.nextCursor;
+        hasNewerMessages.value = data.hasNewer;
+      }
+    } catch (cause) {
+      if (
+        view === viewVersion &&
+        request === messageRequest &&
+        current.value?.id === conversationId
+      )
+        messageError.value =
+          cause instanceof Error ? cause.message : "消息读取失败，请重试。";
+    } finally {
+      if (view === viewVersion && request === messageRequest)
+        messageLoading.value = "";
+    }
+  }
+  async function latestMessages() {
+    const conversationId = current.value?.id;
+    if (!historySupported.value || !conversationId) return;
+    const view = viewVersion,
+      owner = user.value?.id,
+      request = ++messageRequest;
+    messageController?.abort();
+    messageController = new AbortController();
+    messageError.value = "";
+    messageLoading.value = "newer";
+    try {
+      const data = await readConversation(
+        conversationId,
+        undefined,
+        AbortSignal.any([messageController.signal, AbortSignal.timeout(8000)]),
+      );
+      if (
+        view !== viewVersion ||
+        request !== messageRequest ||
+        owner !== user.value?.id ||
+        current.value?.id !== conversationId
+      )
+        return;
+      replaceMessageWindow(data);
+    } catch (cause) {
+      if (view === viewVersion && request === messageRequest)
+        messageError.value =
+          cause instanceof Error ? cause.message : "消息读取失败，请重试。";
+    } finally {
+      if (view === viewVersion && request === messageRequest)
+        messageLoading.value = "";
+    }
+  }
+  async function completeConversation() {
+    const conversationId = current.value?.id;
+    if (!conversationId) return undefined;
+    return api<{ conversation: Conversation; messages: AiMessage[] }>(
+      `/conversations/${encodeURIComponent(conversationId)}`,
+    );
+  }
   function newChat() {
     viewVersion++;
+    resetMessageWindow();
     closeSubscription();
     current.value = undefined;
     messages.value = [];
     run.value = undefined;
+    conversationUnavailable.value = false;
+    busy.value = false;
     error.value = "";
   }
   async function create(
@@ -196,7 +564,8 @@ export const useAiStore = defineStore("ai", () => {
     });
     if (view === viewVersion) {
       current.value = data;
-      conversations.value.unshift(data);
+      if (!historyQuery.value) conversations.value.unshift(data);
+      markHistoryChanged();
     }
     return data;
   }
@@ -209,15 +578,14 @@ export const useAiStore = defineStore("ai", () => {
         value.conversation_id &&
         current.value?.id === value.conversation_id
       ) {
-        const data = await api(`/conversations/${value.conversation_id}`);
+        const data = await readConversation(value.conversation_id);
         if (
           version !== subscriptionVersion ||
           run.value?.id !== value.id ||
           current.value?.id !== value.conversation_id
         )
           return;
-        messages.value = data.messages;
-        current.value = data.conversation;
+        mergeLatestWindow(data);
       }
       if (version !== subscriptionVersion || run.value?.id !== value.id) return;
       await refresh();
@@ -315,11 +683,22 @@ export const useAiStore = defineStore("ai", () => {
     action = "chat",
     finalAnswer?: string,
   ) {
-    if (!text.trim() || active.value || sending.value) return;
+    if (
+      !text.trim() ||
+      active.value ||
+      sending.value ||
+      busy.value ||
+      conversationUnavailable.value
+    )
+      return;
     const view = viewVersion;
     error.value = "";
     sending.value = true;
     try {
+      if (hasNewerMessages.value) {
+        await latestMessages();
+        if (view !== viewVersion || hasNewerMessages.value) return;
+      }
       const c = current.value || (await create(context));
       if (view !== viewVersion) return;
       const answer =
@@ -350,14 +729,13 @@ export const useAiStore = defineStore("ai", () => {
       watchRun(value);
       const acceptedVersion = subscriptionVersion;
       try {
-        const data = await api(`/conversations/${c.id}`);
+        const data = await readConversation(c.id);
         if (view !== viewVersion) return;
         if (
           acceptedVersion === subscriptionVersion &&
           run.value?.id === value.id
         ) {
-          messages.value = data.messages;
-          current.value = data.conversation;
+          mergeLatestWindow(data);
         }
       } catch (error) {
         if (view === viewVersion) report(error);
@@ -452,11 +830,22 @@ export const useAiStore = defineStore("ai", () => {
       body: { title },
     });
     if (current.value?.id === conversationId) current.value.title = title;
+    const row = conversations.value.find((item) => item.id === conversationId);
+    if (row) row.title = title;
+    markHistoryChanged();
     await refresh();
   }
   async function remove(conversationId: string) {
     await api(`/conversations/${conversationId}`, { method: "DELETE" });
     if (current.value?.id === conversationId) newChat();
+    conversations.value = conversations.value.filter(
+      (item) => item.id !== conversationId,
+    );
+    if (defaultHistory)
+      defaultHistory.items = defaultHistory.items.filter(
+        (item) => item.id !== conversationId,
+      );
+    markHistoryChanged();
     await refresh();
   }
   return {
@@ -475,6 +864,24 @@ export const useAiStore = defineStore("ai", () => {
     sending,
     busy,
     active,
+    historySupported,
+    historyLoading,
+    historyError,
+    historyChanged,
+    historyHasMore,
+    historyQuery,
+    hasOlderMessages,
+    hasNewerMessages,
+    messageLoading,
+    messageError,
+    conversationUnavailable,
+    cancelHistoryRequests,
+    searchHistory,
+    loadMoreHistory: () => loadHistory(true),
+    refreshHistory,
+    loadMessages,
+    latestMessages,
+    completeConversation,
     init,
     refresh,
     login,

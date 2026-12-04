@@ -34,6 +34,8 @@
     "test:ai-settings:webkit": "node scripts/verify-ai-settings.cjs --webkit",
     "test:ai-navigation": "node scripts/verify-ai-navigation.cjs",
     "test:ai-navigation:webkit": "node scripts/verify-ai-navigation.cjs --webkit",
+    "test:history": "node scripts/verify-history-search.cjs",
+    "test:history:webkit": "node scripts/verify-history-search.cjs --webkit",
     "test:layout": "node scripts/verify-layout.cjs",
     "test:layout:webkit": "node scripts/verify-layout.cjs --webkit",
     "start:api": "node server/index.ts"

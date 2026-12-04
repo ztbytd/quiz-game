@@ -48,6 +48,7 @@ try {
     "scripts/verify-auth.cjs",
     "scripts/verify-ai-settings.cjs",
     "scripts/verify-ai-navigation.cjs",
+    "scripts/verify-history-search.cjs",
     "scripts/verify-ime.cjs",
     "scripts/verify-composer.cjs",
     "scripts/verify-streaming.cjs",

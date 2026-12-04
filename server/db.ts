@@ -1,5 +1,6 @@
 import pg from "pg";
 import { mkdir } from "node:fs/promises";
+import { migrateHistory } from "./history-schema.ts";
 export interface Sql {
   query(sql: string, params?: any[]): Promise<{ rows: any[] }>;
 }
@@ -77,5 +78,6 @@ export async function migrate(db: Database) {
     // before the content row lock is available to concurrently starting API/Workers.
     await tx.query("SELECT pg_advisory_xact_lock(764121,1)");
     for (const sql of statements) await tx.query(sql);
+    await migrateHistory(tx);
   });
 }

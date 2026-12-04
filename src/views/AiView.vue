@@ -14,6 +14,7 @@ import { useLearningStore } from "../stores/learning";
 import { questionById } from "../data/content";
 import AiMarkdown from "../components/AiMarkdown.vue";
 import AiInterviewReport from "../components/AiInterviewReport.vue";
+import AiHistoryStatus from "../components/AiHistoryStatus.vue";
 import AppIcon from "../components/AppIcon.vue";
 import AppDialog from "../components/AppDialog.vue";
 import { useStreamText } from "../composables/useStreamText";
@@ -42,6 +43,17 @@ const text = ref(""),
   newContent = ref(false),
   copied = ref(""),
   savedNote = ref("");
+const searchPending = ref(false),
+  desktopHistory = ref<HTMLElement>(),
+  drawerHistory = ref<HTMLElement>(),
+  highlightedMessage = ref("");
+let searchTimer: ReturnType<typeof setTimeout> | undefined,
+  searchVersion = 0,
+  messageViewRequest = 0,
+  pagingMessages = false,
+  openingMessages = false,
+  highlightTimer: ReturnType<typeof setTimeout> | undefined;
+const defaultScroll = { desktop: 0, drawer: 0 };
 const authFormId = useId();
 const passwordVisible = ref(false);
 const composing = ref(false);
@@ -112,12 +124,28 @@ async function deleteNote(id: string) {
     ai.error = (e as Error).message;
   }
 }
-function exportChat() {
+async function exportChat() {
+  const owner = ai.user?.id,
+    conversationId = ai.current?.id;
+  let data;
+  try {
+    data = await ai.completeConversation();
+  } catch (cause) {
+    ai.error = cause instanceof Error ? cause.message : "导出失败，请重试。";
+    return;
+  }
+  if (
+    !data ||
+    disposed ||
+    owner !== ai.user?.id ||
+    conversationId !== ai.current?.id
+  )
+    return;
   const content =
     "# " +
-    (ai.current?.title || "AI 对话") +
+    (data.conversation.title || "AI 对话") +
     "\n\n" +
-    ai.messages
+    data.messages
       .map((m) => "## " + (m.role === "user" ? "我" : "AI") + "\n\n" + m.text)
       .join("\n\n");
   const url = URL.createObjectURL(
@@ -190,10 +218,74 @@ const linkedAnswer = computed(
       (questionId.value ? learning.getRecord(questionId.value).draft : "")),
 );
 const filtered = computed(() =>
-  ai.conversations.filter((c) =>
-    c.title.toLowerCase().includes(search.value.toLowerCase()),
-  ),
+  ai.historySupported
+    ? searchPending.value
+      ? []
+      : ai.conversations
+    : ai.conversations.filter((c) =>
+        c.title.toLowerCase().includes(search.value.toLowerCase()),
+      ),
 );
+function rememberHistoryScroll() {
+  if (desktopHistory.value)
+    defaultScroll.desktop = desktopHistory.value.scrollTop;
+  if (drawerHistory.value) defaultScroll.drawer = drawerHistory.value.scrollTop;
+}
+function historyScrolled(event: Event) {
+  const list = event.currentTarget as HTMLElement;
+  if (!search.value.trim()) {
+    if (list === desktopHistory.value) defaultScroll.desktop = list.scrollTop;
+    else defaultScroll.drawer = list.scrollTop;
+  }
+  if (
+    ai.historySupported &&
+    !searchPending.value &&
+    list.scrollHeight - list.scrollTop - list.clientHeight < 80
+  )
+    void ai.loadMoreHistory();
+}
+function queueSearch(value: string, previous = "") {
+  if (!ai.historySupported) return;
+  if (!previous.trim()) rememberHistoryScroll();
+  if (searchTimer) clearTimeout(searchTimer);
+  ai.cancelHistoryRequests();
+  const version = ++searchVersion;
+  searchPending.value = true;
+  const execute = async () => {
+    searchTimer = undefined;
+    await ai.searchHistory(value);
+    if (disposed || version !== searchVersion) return;
+    searchPending.value = false;
+    await nextTick();
+    if (desktopHistory.value)
+      desktopHistory.value.scrollTop = value.trim() ? 0 : defaultScroll.desktop;
+    if (drawerHistory.value)
+      drawerHistory.value.scrollTop = value.trim() ? 0 : defaultScroll.drawer;
+  };
+  if (value.trim()) searchTimer = setTimeout(() => void execute(), 300);
+  else void execute();
+}
+watch(search, queueSearch);
+watch(
+  () => ai.user?.id,
+  () => {
+    if (searchTimer) clearTimeout(searchTimer);
+    searchVersion++;
+    searchPending.value = false;
+    search.value = "";
+    defaultScroll.desktop = defaultScroll.drawer = 0;
+  },
+);
+watch(
+  () => ai.historySupported,
+  (supported) => {
+    if (supported && search.value.trim()) queueSearch(search.value);
+  },
+);
+async function retryHistory() {
+  if (ai.historyHasMore && ai.conversations.length) await ai.loadMoreHistory();
+  else await ai.refreshHistory();
+}
 const isInterview = computed(
   () =>
     ai.current?.mode === "interview" ||
@@ -203,6 +295,7 @@ const interviewFinished = computed(
   () => isInterview.value && ai.current?.context.finished,
 );
 const streaming = computed(() =>
+  !ai.hasNewerMessages &&
   ai.run?.kind !== "generate" &&
   !ai.messages.some((m) => m.runId === ai.run?.id && m.role === "assistant")
     ? ai.run?.output?.text || ""
@@ -277,9 +370,13 @@ watch(
   },
   { immediate: true },
 );
-watch(text, (value) => {
-  localStorage.setItem(draftKey.value, value);
-});
+watch(
+  text,
+  (value) => {
+    localStorage.setItem(draftKey.value, value);
+  },
+  { flush: "sync" },
+);
 function resizeInput() {
   const element = input.value;
   if (!element) return;
@@ -288,9 +385,93 @@ function resizeInput() {
     element.style.height = Math.min(element.scrollHeight, 180) + "px";
 }
 watch([text, input], resizeInput, { flush: "post" });
-async function openConversation(id: string) {
+async function openConversation(id: string, messageId?: string | null) {
   historyOpen.value = false;
-  await router.push("/ai/" + id);
+  await router.push({
+    path: "/ai/" + id,
+    query: messageId ? { message: messageId } : {},
+  });
+}
+async function openMessageView(id: string, messageId?: string) {
+  const request = ++messageViewRequest;
+  openingMessages = true;
+  highlightedMessage.value = "";
+  newContent.value = !!messageId;
+  if (transcriptFrame !== undefined) cancelAnimationFrame(transcriptFrame);
+  transcriptFrame = undefined;
+  try {
+    await ai.open(id, messageId);
+    if (disposed || request !== messageViewRequest || ai.current?.id !== id)
+      return;
+    if (!ready.value) ready.value = true;
+    await nextTick();
+    // Loading a conversation remounts the composer; measure after its draft is rendered.
+    resizeInput();
+    if (messageId && ai.historySupported) {
+      const element = transcript.value?.querySelector<HTMLElement>(
+        `[data-message-id="${CSS.escape(messageId)}"]`,
+      );
+      if (element && transcript.value) {
+        transcript.value.scrollTop +=
+          element.getBoundingClientRect().top -
+          transcript.value.getBoundingClientRect().top -
+          20;
+        highlightedMessage.value = messageId;
+        if (highlightTimer) clearTimeout(highlightTimer);
+        highlightTimer = setTimeout(() => {
+          highlightedMessage.value = "";
+        }, 3000);
+      }
+    } else await scrollEnd();
+  } finally {
+    if (request === messageViewRequest) openingMessages = false;
+  }
+}
+async function pageMessages(direction: "older" | "newer") {
+  const element = transcript.value;
+  if (!element || pagingMessages || ai.messageLoading) return;
+  const view = ai.current?.id;
+  const anchor = [
+    ...element.querySelectorAll<HTMLElement>(".ai-message[data-message-id]"),
+  ].find(
+    (item) =>
+      item.getBoundingClientRect().bottom >=
+      element.getBoundingClientRect().top,
+  );
+  const anchorId = anchor?.dataset.messageId,
+    top = anchor?.getBoundingClientRect().top;
+  const scrollTop = element.scrollTop,
+    height = element.scrollHeight;
+  pagingMessages = true;
+  newContent.value = true;
+  try {
+    await ai.loadMessages(direction);
+    await nextTick();
+    if (disposed || view !== ai.current?.id || element !== transcript.value)
+      return;
+    const retained = anchorId
+      ? element.querySelector<HTMLElement>(
+          `[data-message-id="${CSS.escape(anchorId)}"]`,
+        )
+      : undefined;
+    element.scrollTop =
+      retained && top !== undefined
+        ? element.scrollTop + retained.getBoundingClientRect().top - top
+        : scrollTop +
+          (direction === "older" ? element.scrollHeight - height : 0);
+  } finally {
+    pagingMessages = false;
+  }
+}
+async function returnLatest() {
+  if (ai.hasNewerMessages) {
+    await ai.latestMessages();
+    if (ai.hasNewerMessages || ai.messageError) return;
+  }
+  highlightedMessage.value = "";
+  if (!props.embedded && route.query.message)
+    await router.replace({ query: { ...route.query, message: undefined } });
+  await scrollEnd();
 }
 async function fresh() {
   historyOpen.value = false;
@@ -381,22 +562,52 @@ async function scrollEnd() {
 function onScroll() {
   const el = transcript.value;
   if (el)
-    newContent.value = el.scrollHeight - el.scrollTop - el.clientHeight > 140;
+    newContent.value =
+      ai.hasNewerMessages ||
+      el.scrollHeight - el.scrollTop - el.clientHeight > 140;
+  if (
+    el &&
+    el.scrollTop < 50 &&
+    ai.hasOlderMessages &&
+    !openingMessages &&
+    !pagingMessages
+  )
+    void pageMessages("older");
 }
 watch(
   () => ai.messages.length,
   () => {
-    if (!newContent.value) void scrollEnd();
+    if (
+      !newContent.value &&
+      !openingMessages &&
+      !pagingMessages &&
+      !ai.hasNewerMessages
+    )
+      void scrollEnd();
   },
 );
 watch(displayedStreaming, () => {
-  if (!newContent.value) void scrollEnd();
+  if (
+    !newContent.value &&
+    !openingMessages &&
+    !pagingMessages &&
+    !ai.hasNewerMessages
+  )
+    void scrollEnd();
 });
 watch(
-  () => route.params.id,
-  async (value) => {
-    if (value && ai.user && value !== ai.current?.id)
-      await ai.open(String(value));
+  () => [route.params.id, route.query.message] as const,
+  async ([value, target], previous) => {
+    if (props.embedded || !ready.value) return;
+    if (
+      value &&
+      ai.user &&
+      (value !== ai.current?.id || (target && target !== previous?.[1]))
+    )
+      await openMessageView(
+        String(value),
+        typeof target === "string" ? target : undefined,
+      );
     if (!value && ai.current) ai.newChat();
   },
 );
@@ -436,7 +647,13 @@ async function login(event: Event) {
     password.value = "";
     invitation.value = "";
     passwordVisible.value = false;
-    if (route.params.id) await ai.open(String(route.params.id));
+    if (route.params.id)
+      await openMessageView(
+        String(route.params.id),
+        typeof route.query.message === "string"
+          ? route.query.message
+          : undefined,
+      );
   }
 }
 async function logout() {
@@ -524,7 +741,12 @@ onMounted(async () => {
     !props.embedded && !!document.getElementById("ai-history-slot");
   await ai.init();
   if (disposed) return;
-  if (ai.user && route.params.id) await ai.open(String(route.params.id));
+  if (ai.historySupported) search.value = ai.historyQuery;
+  if (ai.user && route.params.id)
+    await openMessageView(
+      String(route.params.id),
+      typeof route.query.message === "string" ? route.query.message : undefined,
+    );
   if (disposed) return;
   if (!route.params.id) ai.newChat();
   if (props.embedded && ai.user && !props.quote && !props.initialAction) {
@@ -542,6 +764,11 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   document.removeEventListener("pointerdown", closeAccountOutside);
   disposed = true;
+  messageViewRequest++;
+  searchVersion++;
+  if (searchTimer) clearTimeout(searchTimer);
+  if (highlightTimer) clearTimeout(highlightTimer);
+  ai.cancelHistoryRequests();
   if (transcriptFrame !== undefined) cancelAnimationFrame(transcriptFrame);
   ai.stopSubscription();
   blurInput();
@@ -664,20 +891,45 @@ onBeforeUnmount(() => {
             ><AppIcon name="search" :size="16" /><input
               v-model="search"
               placeholder="搜索对话"
+              maxlength="100"
               aria-label="搜索对话"
           /></label>
           <p v-if="ai.conversations.length" class="ai-history-label">
             近期对话
           </p>
-          <div class="ai-history-items">
+          <div
+            ref="desktopHistory"
+            class="ai-history-items"
+            @scroll.passive="historyScrolled"
+          >
             <div
               v-for="c in filtered"
               :key="c.id"
               class="ai-history-row"
-              :class="{ selected: ai.current?.id === c.id }"
+              :class="{
+                selected: ai.current?.id === c.id,
+                'is-search-result': ai.historySupported && !!search.trim(),
+              }"
             >
-              <button @click="openConversation(c.id)">
-                {{ c.title }}</button><button
+              <button
+                :aria-label="c.title"
+                @click="
+                  openConversation(
+                    c.id,
+                    c.matchType === 'message' ? c.messageId : undefined,
+                  )
+                "
+              >
+                <span class="ai-history-title">{{ c.title }}</span>
+                <template
+                  v-if="ai.historySupported && search.trim() && c.matchType"
+                >
+                  <span class="ai-history-match-label">{{
+                    c.matchType === "message" ? "正文命中" : "标题命中"
+                  }}</span>
+                  <span class="ai-history-excerpt">{{ c.excerpt }}</span>
+                </template></button
+              ><button
                 class="ai-rename"
                 aria-label="重命名会话"
                 @click="rename(c.id, c.title)"
@@ -692,12 +944,30 @@ onBeforeUnmount(() => {
               </button>
             </div>
             <div
-              v-if="!filtered.length && !ai.checking"
+              v-if="
+                !filtered.length &&
+                !ai.checking &&
+                !searchPending &&
+                !ai.historyLoading &&
+                !ai.historyError &&
+                !ai.historyChanged
+              "
               class="ai-history-empty"
               role="status"
             >
               {{ search ? "没有匹配的对话" : "暂无对话" }}
             </div>
+            <AiHistoryStatus
+              :pending="searchPending"
+              :loading="ai.historyLoading"
+              :changed="ai.historyChanged"
+              :error="ai.historyError"
+              :has-more="ai.historyHasMore"
+              :legacy="!ai.historySupported"
+              @more="ai.loadMoreHistory"
+              @refresh="ai.refreshHistory"
+              @retry="retryHistory"
+            />
           </div>
         </template>
         <p v-else class="ai-history-guest muted small">登录后保存和管理对话</p>
@@ -734,19 +1004,44 @@ onBeforeUnmount(() => {
               v-model="search"
               aria-label="搜索会话"
               placeholder="搜索对话"
+              maxlength="100"
           /></label>
           <p v-if="ai.conversations.length" class="ai-history-label">
             近期对话
           </p>
-          <div class="ai-history-items">
+          <div
+            ref="drawerHistory"
+            class="ai-history-items"
+            @scroll.passive="historyScrolled"
+          >
             <div
               v-for="c in filtered"
               :key="c.id"
               class="ai-history-row"
-              :class="{ selected: ai.current?.id === c.id }"
+              :class="{
+                selected: ai.current?.id === c.id,
+                'is-search-result': ai.historySupported && !!search.trim(),
+              }"
             >
-              <button @click="openConversation(c.id)">
-                {{ c.title }}</button><button
+              <button
+                :aria-label="c.title"
+                @click="
+                  openConversation(
+                    c.id,
+                    c.matchType === 'message' ? c.messageId : undefined,
+                  )
+                "
+              >
+                <span class="ai-history-title">{{ c.title }}</span>
+                <template
+                  v-if="ai.historySupported && search.trim() && c.matchType"
+                >
+                  <span class="ai-history-match-label">{{
+                    c.matchType === "message" ? "正文命中" : "标题命中"
+                  }}</span>
+                  <span class="ai-history-excerpt">{{ c.excerpt }}</span>
+                </template></button
+              ><button
                 class="icon-button"
                 aria-label="重命名会话"
                 @click="rename(c.id, c.title)"
@@ -761,12 +1056,30 @@ onBeforeUnmount(() => {
               </button>
             </div>
             <div
-              v-if="!filtered.length && !ai.checking"
+              v-if="
+                !filtered.length &&
+                !ai.checking &&
+                !searchPending &&
+                !ai.historyLoading &&
+                !ai.historyError &&
+                !ai.historyChanged
+              "
               class="ai-history-empty"
               role="status"
             >
               {{ search ? "没有匹配的对话" : "暂无对话" }}
             </div>
+            <AiHistoryStatus
+              :pending="searchPending"
+              :loading="ai.historyLoading"
+              :changed="ai.historyChanged"
+              :error="ai.historyError"
+              :has-more="ai.historyHasMore"
+              :legacy="!ai.historySupported"
+              @more="ai.loadMoreHistory"
+              @refresh="ai.refreshHistory"
+              @retry="retryHistory"
+            />
           </div>
         </template>
         <p v-else class="ai-history-guest muted small">登录后保存和管理对话</p>
@@ -826,7 +1139,13 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </Teleport>
-    <div v-if="!ready || ai.checking" class="ai-loading" role="status">
+    <div
+      v-if="
+        !ready || ai.checking || (ai.busy && !ai.current && !!route.params.id)
+      "
+      class="ai-loading"
+      role="status"
+    >
       正在读取对话…
     </div>
     <div v-else-if="!ai.user" class="ai-auth">
@@ -928,6 +1247,20 @@ onBeforeUnmount(() => {
     <template v-else>
       <div ref="transcript" class="ai-transcript" @scroll.passive="onScroll">
         <div class="ai-conversation-width">
+          <div
+            v-if="ai.historySupported && ai.hasOlderMessages"
+            class="ai-message-pages"
+          >
+            <button
+              :disabled="!!ai.messageLoading"
+              @click="pageMessages('older')"
+            >
+              {{ ai.messageLoading === "older" ? "正在读取…" : "加载更早消息" }}
+            </button>
+          </div>
+          <p v-if="ai.messageError" class="ai-message-page-error" role="alert">
+            {{ ai.messageError }}
+          </p>
           <section v-if="!ai.messages.length && !ai.active" class="ai-welcome">
             <span class="ai-glyph"><AppIcon name="chat" :size="30" /></span>
             <h1>
@@ -987,8 +1320,13 @@ onBeforeUnmount(() => {
           <article
             v-for="message in ai.messages"
             :key="message.id"
+            :id="'ai-message-' + message.id"
+            :data-message-id="message.id"
             class="ai-message"
-            :class="'ai-message-' + message.role"
+            :class="[
+              'ai-message-' + message.role,
+              { 'ai-message-highlight': highlightedMessage === message.id },
+            ]"
           >
             <div v-if="message.role === 'user'" class="ai-user-text">
               {{ message.text }}
@@ -1103,7 +1441,7 @@ onBeforeUnmount(() => {
             ></span>
           </article>
           <div
-            v-if="ai.active && !displayedStreaming"
+            v-if="ai.active && !displayedStreaming && !ai.hasNewerMessages"
             class="ai-thinking"
             role="status"
           >
@@ -1112,6 +1450,7 @@ onBeforeUnmount(() => {
           </div>
           <p
             v-if="
+              !ai.hasNewerMessages &&
               ai.run &&
               ['failed', 'outcome_unknown', 'canceled'].includes(ai.run.status)
             "
@@ -1124,11 +1463,26 @@ onBeforeUnmount(() => {
                 : ai.run.error || "回复未完成，请稍后重试。"
             }}
           </p>
+          <div
+            v-if="ai.historySupported && ai.hasNewerMessages"
+            class="ai-message-pages"
+          >
+            <button
+              :disabled="!!ai.messageLoading"
+              @click="pageMessages('newer')"
+            >
+              {{ ai.messageLoading === "newer" ? "正在读取…" : "加载较新消息" }}
+            </button>
+          </div>
         </div>
       </div>
       <div class="ai-composer-area">
         <div class="ai-conversation-width">
-          <button v-if="newContent" class="ai-jump" @click="scrollEnd">
+          <button
+            v-if="newContent || ai.hasNewerMessages"
+            class="ai-jump"
+            @click="returnLatest"
+          >
             回到最新回复
           </button>
           <div v-if="!ai.messages.length" class="ai-starters">
@@ -1182,7 +1536,12 @@ onBeforeUnmount(() => {
               :placeholder="ai.enabled ? '输入你的问题…' : 'AI 服务尚未启用'"
               rows="2"
               maxlength="8000"
-              :disabled="!ai.enabled || interviewFinished"
+              :disabled="
+                !ai.enabled ||
+                interviewFinished ||
+                ai.busy ||
+                ai.conversationUnavailable
+              "
               @compositionstart="compositionStart"
               @compositionend="compositionEnd"
               @change="compositionChange"
@@ -1224,7 +1583,13 @@ onBeforeUnmount(() => {
                 v-else
                 class="ai-send"
                 aria-label="发送消息"
-                :disabled="!text.trim() || ai.sending || !ai.enabled"
+                :disabled="
+                  !text.trim() ||
+                  ai.sending ||
+                  !ai.enabled ||
+                  ai.busy ||
+                  ai.conversationUnavailable
+                "
                 @click="send()"
               >
                 <AppIcon name="send" :size="19" />
@@ -1850,6 +2215,56 @@ onBeforeUnmount(() => {
   font-size: 0.875rem;
   padding: 9px 10px;
   color: #55614e;
+}
+.ai-history-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ai-history-row.is-search-result > button:first-child {
+  white-space: normal;
+}
+.ai-history-match-label {
+  display: block;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  margin-top: 3px;
+}
+.ai-history-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.ai-message-pages {
+  display: flex;
+  justify-content: center;
+  margin: 12px 0 22px;
+}
+.ai-message-pages button {
+  min-height: 44px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--primary);
+  border-radius: 8px;
+  padding: 9px 16px;
+  font-size: 0.8125rem;
+}
+.ai-message-page-error {
+  color: var(--danger);
+  font-size: 0.8125rem;
+  margin: 12px 0;
+}
+.ai-message-highlight {
+  outline: 2px solid #aec39e;
+  outline-offset: 5px;
+  border-radius: 8px;
+  background: #eef4e8;
 }
 .ai-history-row .ai-rename {
   display: none;
