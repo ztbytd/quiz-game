@@ -46,6 +46,7 @@ try {
     "scripts/verify-ui-regressions.cjs",
     "scripts/verify-generic-preparation.cjs",
     "scripts/verify-auth.cjs",
+    "scripts/verify-ai-settings.cjs",
     "scripts/verify-ime.cjs",
     "scripts/verify-composer.cjs",
     "scripts/verify-streaming.cjs",

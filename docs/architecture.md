@@ -27,6 +27,8 @@ flowchart TB
 | `server/db.ts`                             | 数据库连接、事务和表结构初始化                   |
 | `server/app.ts`                            | 身份、对话、任务、用量、候选题、审核、发布和笔记 |
 | `server/provider.ts`                       | Chat Completions 流式与 JSON 调用                |
+| `server/ai-settings.ts`                    | 账号模型配置、密钥加解密和任务 provider 选择     |
+| `server/provider-request.ts`               | 个人模型地址校验、DNS 固定与请求传输             |
 | `server/prompts.ts`                        | 分任务提示词及版本                               |
 | `server/quality.ts`                        | 近似重复识别与独立内容复核                       |
 | `src/data/content.ts`                      | 内容激活、公共与个人同步、查询索引               |
@@ -35,7 +37,9 @@ flowchart TB
 | `src/stores/learning.ts`                   | 作答、笔记、自评、账号本地状态和备份             |
 | `src/domain/`                              | 选题、判题、复习规则、内容及快照校验             |
 
-页面通过 store 和仓储操作数据。模型密钥只存在服务端私有配置中，不进入前端构建或 API 响应。
+页面通过 store 和仓储操作数据。站点默认模型密钥保存在服务端私有配置中；个人密钥由设置表单提交后，以 AES-256-GCM 密文保存在账号配置表。加密主密钥独立保存在服务器环境配置中。设置查询只返回掩码，前端不持久保存密钥，构建产物不包含凭据。
+
+每个登录账号均可维护个人模型配置；未配置时使用站点默认服务。Worker 在任务开始执行时按 owner 读取并固定 provider，格式修复及内容复核使用同一配置。个人模型请求校验实际连接的 DNS 地址，限制私有网络访问、重定向及响应大小。配置流程和自建服务部署见 [个人 AI 设置](personal-ai-settings.md)。
 
 ## 内容和学习状态
 

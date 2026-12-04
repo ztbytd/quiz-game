@@ -70,6 +70,7 @@ export async function migrate(db: Database) {
     `CREATE TABLE IF NOT EXISTS audits (id bigserial PRIMARY KEY, actor text NOT NULL, action text NOT NULL, target text NOT NULL, detail jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL DEFAULT now())`,
     `CREATE TABLE IF NOT EXISTS notes (id text PRIMARY KEY,owner text NOT NULL REFERENCES users(id),message_id text NOT NULL,title text NOT NULL,content text NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(owner,message_id))`,
     `ALTER TABLE notes ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1`,
+    `CREATE TABLE IF NOT EXISTS user_ai_settings (owner text PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,base_url text NOT NULL,model text NOT NULL,api_key_cipher text NOT NULL,key_hint text NOT NULL,updated_at timestamptz NOT NULL DEFAULT now())`,
   ];
   await db.transaction(async (tx) => {
     // PostgreSQL can race on CREATE TABLE IF NOT EXISTS itself; serialize schema setup

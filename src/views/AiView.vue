@@ -582,6 +582,7 @@ onBeforeUnmount(() => {
           >预留 {{ ai.usage.reserved.toLocaleString() }}</span
         ><button @click="showNotes">我的笔记</button
         ><button @click="passwordOpen = !passwordOpen">修改密码</button
+        ><RouterLink to="/settings">AI 设置</RouterLink
         ><button v-if="ai.messages.length" @click="exportChat">导出对话</button
         ><RouterLink v-if="ai.user.role === 'admin'" to="/admin"
           >题库维护</RouterLink
@@ -1106,7 +1107,8 @@ onBeforeUnmount(() => {
           </div>
           <p v-if="!ai.enabled || contextQuestion" class="ai-composer-note">
             {{ ai.enabled ? "" : "模型配置完成后即可交流。"
-            }}<template v-if="contextQuestion"
+            }}<RouterLink v-if="!ai.enabled" to="/settings">前往设置</RouterLink
+            ><template v-if="contextQuestion"
               >对话已关联题目与当前回答。</template
             >
           </p>

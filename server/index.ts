@@ -10,6 +10,13 @@ const db = await database(
   process.env.DATABASE_URL,
   process.env.LOCAL_DATABASE_PATH || "server/data",
 );
+const defaultProviderConfig = process.env.AI_API_KEY
+  ? {
+      baseUrl: process.env.AI_BASE_URL || "https://api.deepseek.com/v1",
+      model: process.env.AI_MODEL || "deepseek-flash",
+      apiKey: process.env.AI_API_KEY,
+    }
+  : undefined;
 const { app } = await createApp({
   db,
   origin: process.env.APP_ORIGIN || "http://127.0.0.1:5173",
@@ -18,13 +25,10 @@ const { app } = await createApp({
   adminPassword: process.env.ADMIN_PASSWORD,
   secure: prod,
   worker: process.env.SERVICE_ROLE !== "api",
-  complete: process.env.AI_API_KEY
-    ? provider({
-        baseUrl: process.env.AI_BASE_URL || "https://api.deepseek.com/v1",
-        model: process.env.AI_MODEL || "deepseek-flash",
-        apiKey: process.env.AI_API_KEY,
-      })
-    : undefined,
+  defaultProviderConfig,
+  aiConfigEncryptionKey: process.env.AI_CONFIG_ENCRYPTION_KEY,
+  allowPrivateAiUrls: process.env.AI_ALLOW_PRIVATE_URLS === "true",
+  complete: defaultProviderConfig ? provider(defaultProviderConfig) : undefined,
 });
 if (process.env.SERVICE_ROLE !== "worker")
   await app.listen({

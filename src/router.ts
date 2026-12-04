@@ -4,6 +4,11 @@ export const router = createRouter({
   history: createWebHashHistory(import.meta.env.BASE_URL),
   routes: [
     {
+      path: "/settings",
+      component: () => import("./views/AiSettingsView.vue"),
+      meta: { title: "AI 设置" },
+    },
+    {
       path: "/ai/:id?",
       component: () => import("./views/AiView.vue"),
       meta: { title: "AI" },

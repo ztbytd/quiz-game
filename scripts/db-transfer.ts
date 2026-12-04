@@ -10,13 +10,26 @@ type Table = {
   textCast?: readonly string[];
 };
 
-// Explicit columns and dependency order are part of transfer format version 1.
+// Version 2 adds account AI settings; explicit columns and dependency order are fixed.
 export const transferTables: readonly Table[] = [
   {
     name: "users",
     columns: ["id", "username", "password", "role", "created_at"],
     order: ["id"],
     textCast: ["created_at"],
+  },
+  {
+    name: "user_ai_settings",
+    columns: [
+      "owner",
+      "base_url",
+      "model",
+      "api_key_cipher",
+      "key_hint",
+      "updated_at",
+    ],
+    order: ["owner"],
+    textCast: ["updated_at"],
   },
   {
     name: "invitations",
@@ -145,13 +158,14 @@ export class TransferError extends Error {
 export type Rows = Record<string, Array<Record<string, unknown>>>;
 export interface TransferPayload {
   format: "zhixu-offline-db-transfer";
-  version: 1;
+  version: 2;
   exportedAt: string;
   sessionsExcluded: true;
   tables: Rows;
 }
 export interface TransferEnvelope {
-  payload: TransferPayload;
+  payload:
+    TransferPayload | (Omit<TransferPayload, "version"> & { version: 1 });
   sha256: string;
 }
 
@@ -191,7 +205,7 @@ export function validateEnvelope(value: unknown): TransferPayload {
   if (
     !payload ||
     payload.format !== "zhixu-offline-db-transfer" ||
-    payload.version !== 1 ||
+    (payload.version !== 1 && payload.version !== 2) ||
     payload.sessionsExcluded !== true ||
     typeof payload.exportedAt !== "string" ||
     !Number.isFinite(Date.parse(payload.exportedAt)) ||
@@ -201,11 +215,26 @@ export function validateEnvelope(value: unknown): TransferPayload {
     throw new TransferError("INVALID_PAYLOAD");
   if (checksum(payload) !== envelope.sha256)
     throw new TransferError("CHECKSUM_MISMATCH");
-  const expected = transferTables.map((table) => table.name).sort();
+  const expected = transferTables
+    .filter(
+      (table) => payload.version === 2 || table.name !== "user_ai_settings",
+    )
+    .map((table) => table.name)
+    .sort();
   if (canonical(Object.keys(payload.tables).sort()) !== canonical(expected))
     throw new TransferError("UNEXPECTED_TABLES");
+  // Verify the original v1 bytes before adding the newly introduced empty table.
+  // Keep the caller's envelope unchanged, including its original checksum.
+  const normalized: TransferPayload = {
+    ...payload,
+    version: 2,
+    tables:
+      payload.version === 1
+        ? { ...payload.tables, user_ai_settings: [] }
+        : payload.tables,
+  };
   for (const table of transferTables) {
-    const rows = payload.tables[table.name];
+    const rows = normalized.tables[table.name];
     if (!Array.isArray(rows)) throw new TransferError("INVALID_ROWS");
     for (const row of rows) {
       if (
@@ -229,13 +258,13 @@ export function validateEnvelope(value: unknown): TransferPayload {
     }
   }
   if (
-    payload.tables.runs.some(
+    normalized.tables.runs.some(
       (row) => row.status === "queued" || row.status === "running",
     )
   )
     throw new TransferError("ACTIVE_TASKS");
-  questionInventory(payload.tables);
-  return payload;
+  questionInventory(normalized.tables);
+  return normalized;
 }
 
 export async function assertKnownTables(db: Sql, allowMissing = false) {
@@ -249,15 +278,24 @@ export async function assertKnownTables(db: Sql, allowMissing = false) {
   ].sort();
   if (
     names.some((name) => !expected.includes(name)) ||
-    (!allowMissing && canonical(names) !== canonical(expected))
+    (!allowMissing &&
+      expected.some(
+        (name) => name !== "user_ai_settings" && !names.includes(name),
+      ))
   )
     throw new TransferError("UNEXPECTED_DATABASE_SCHEMA");
   return names;
 }
 
 export async function readTables(db: Sql): Promise<Rows> {
+  const present = new Set(await assertKnownTables(db));
   const tables: Rows = Object.create(null);
   for (const table of transferTables) {
+    // Offline exports must not migrate or otherwise write to a legacy source.
+    if (table.name === "user_ai_settings" && !present.has(table.name)) {
+      tables[table.name] = [];
+      continue;
+    }
     const columns = table.columns.map((column) =>
       table.textCast?.includes(column) || table.json?.includes(column)
         ? `${column}::text AS ${column}`

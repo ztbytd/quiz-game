@@ -7,7 +7,7 @@ import sys
 root = Path(__file__).resolve().parents[1]
 config = root / 'server/.env.local'
 private = dict(line.split('=', 1) for line in config.read_text().splitlines() if '=' in line) if config.exists() else {}
-secrets = [private.get(key, '') for key in ['AI_API_KEY', 'ADMIN_PASSWORD']]
+secrets = [private.get(key, '') for key in ['AI_API_KEY', 'ADMIN_PASSWORD', 'AI_CONFIG_ENCRYPTION_KEY']]
 secrets = [value for value in secrets if len(value) >= 12]
 files = subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z'], cwd=root).decode().split('\0')
 matches = []

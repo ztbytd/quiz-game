@@ -30,6 +30,8 @@
     "test:streaming:webkit": "node scripts/verify-streaming.cjs --webkit",
     "test:generic": "node scripts/verify-generic-preparation.cjs",
     "test:generic:webkit": "node scripts/verify-generic-preparation.cjs --webkit",
+    "test:ai-settings": "node scripts/verify-ai-settings.cjs",
+    "test:ai-settings:webkit": "node scripts/verify-ai-settings.cjs --webkit",
     "test:layout": "node scripts/verify-layout.cjs",
     "test:layout:webkit": "node scripts/verify-layout.cjs --webkit",
     "start:api": "node server/index.ts"

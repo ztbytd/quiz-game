@@ -37,7 +37,8 @@ import type { Database } from "./db.ts";
 import { migrate } from "./db.ts";
 import { initializeContent, lockPublicContent } from "./content-upgrades.ts";
 import { createStructuredReader, jsonRepairPrompt } from "./structured.ts";
-import type { Complete } from "./provider.ts";
+import type { Complete, ProviderConfig } from "./provider.ts";
+import { createAiSettings, AiSettingsError } from "./ai-settings.ts";
 import { LiveSseWriter, RunStreamHub, TextCheckpoint } from "./run-stream.ts";
 import type { Publication } from "./run-stream.ts";
 import type { ServerResponse } from "node:http";
@@ -77,6 +78,10 @@ export interface AppOptions {
   adminPassword?: string;
   secure?: boolean;
   worker?: boolean;
+  defaultProviderConfig?: ProviderConfig;
+  aiConfigEncryptionKey?: string;
+  allowPrivateAiUrls?: boolean;
+  providerFactory?: (config: ProviderConfig) => Complete;
 }
 
 export async function createApp(options: AppOptions) {
@@ -92,6 +97,15 @@ export async function createApp(options: AppOptions) {
   );
   await initializeContent(db, seed);
   const app = Fastify({ bodyLimit: 100_000, logger: false });
+  const aiSettings = createAiSettings({
+    db,
+    complete: options.complete,
+    defaultConfig: options.defaultProviderConfig,
+    encryptionKey: options.aiConfigEncryptionKey,
+    allowPrivateUrls: options.allowPrivateAiUrls,
+    dailyTokens: options.dailyTokens,
+    providerFactory: options.providerFactory,
+  });
   const controllers = new Map<string, AbortController>();
   const live = new RunStreamHub();
   const eventConnections = new Set<ServerResponse>();
@@ -102,7 +116,10 @@ export async function createApp(options: AppOptions) {
   app.setErrorHandler((e: any, _req, reply) => {
     const status = e instanceof ZodError ? 400 : e.statusCode || 500;
     reply.status(status).send({
-      error: status >= 500 ? "服务暂时无法完成请求，请稍后重试" : e.message,
+      error:
+        status >= 500 && !(e instanceof AiSettingsError)
+          ? "服务暂时无法完成请求，请稍后重试"
+          : e.message,
       requestId: _req.id,
     });
   });
@@ -171,12 +188,17 @@ export async function createApp(options: AppOptions) {
     return {
       user: { id: user.id, username: user.username, role: user.role },
       csrf,
-      enabled: !!options.complete && options.dailyTokens > 0,
+      enabled: await aiSettings.enabled(user.id),
     };
   }
   app.get(prefix + "/health", async () => {
     await db.query("SELECT 1");
-    return { ok: true, ai: !!options.complete && options.dailyTokens > 0 };
+    return {
+      ok: true,
+      ai:
+        (!!options.complete || aiSettings.configurationAvailable) &&
+        options.dailyTokens > 0,
+    };
   });
   app.post(prefix + "/auth/login", async (req, reply) => {
     const b = z
@@ -218,8 +240,20 @@ export async function createApp(options: AppOptions) {
   app.get(prefix + "/me", async (req: any) => ({
     user: { id: req.user.id, username: req.user.username, role: req.user.role },
     csrf: req.user.csrf,
-    enabled: !!options.complete && options.dailyTokens > 0,
+    enabled: await aiSettings.enabled(req.user.id),
   }));
+  app.get(prefix + "/ai-settings", async (req: any) =>
+    aiSettings.status(req.user.id),
+  );
+  app.put(prefix + "/ai-settings", async (req: any) =>
+    aiSettings.save(req.user.id, req.body),
+  );
+  app.delete(prefix + "/ai-settings", async (req: any) =>
+    aiSettings.clear(req.user.id),
+  );
+  app.post(prefix + "/ai-settings/test", async (req: any) =>
+    aiSettings.test(req.user.id, req.body),
+  );
   app.post(prefix + "/auth/logout", async (req: any, reply) => {
     await db.query("DELETE FROM sessions WHERE user_id=$1", [req.user.id]);
     reply.header(
@@ -403,8 +437,10 @@ export async function createApp(options: AppOptions) {
     input: any,
     conversation?: string,
   ) {
-    if (!options.complete || options.dailyTokens <= 0)
-      fail(503, "AI 尚未配置，请联系维护者");
+    if (options.dailyTokens <= 0)
+      fail(503, "站点 AI 额度尚未启用，请联系部署者");
+    if (!(await aiSettings.resolve(user)))
+      fail(503, "AI 尚未配置，请先在 AI 设置中填写接口与 Key");
     const inputHash = hash(
       JSON.stringify({
         kind,
@@ -1069,8 +1105,7 @@ export async function createApp(options: AppOptions) {
     return result.rows[0];
   });
   async function processOne() {
-    if (working || closed || !options.complete || options.dailyTokens <= 0)
-      return;
+    if (working || closed || options.dailyTokens <= 0) return;
     working = true;
     let run: any,
       started = false;
@@ -1097,6 +1132,9 @@ export async function createApp(options: AppOptions) {
         return { ...row, status: "running", fence: row.fence + 1 };
       });
       if (!run) return;
+      const complete = await aiSettings.resolve(run.owner);
+      if (!complete)
+        throw new Error("AI 尚未配置，请在 AI 设置中检查接口与 Key");
       controllers.set(run.id, abort);
       const deadline = setTimeout(
         () => abort.abort(),
@@ -1125,7 +1163,7 @@ export async function createApp(options: AppOptions) {
           delta?: (s: string) => Promise<void>,
         ) => {
           started = true;
-          const r = await options.complete!(messages, {
+          const r = await complete(messages, {
             structured,
             maxTokens,
             signal: abort.signal,

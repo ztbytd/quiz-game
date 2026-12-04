@@ -257,6 +257,16 @@ async function importBackup() {
           </p>
           <p v-if="error" class="backup-error" role="alert">{{ error }}</p>
         </section>
+        <RouterLink to="/settings" class="resume-link panel"
+          ><div class="resume-link-icon">
+            <AppIcon name="settings" :size="22" />
+          </div>
+          <div>
+            <h2>AI 设置</h2>
+            <p>配置当前账号的模型服务</p>
+          </div>
+          <AppIcon name="chevron-right" :size="18"
+        /></RouterLink>
         <RouterLink to="/prepare" class="resume-link panel"
           ><div class="resume-link-icon">
             <AppIcon name="file" :size="22" />

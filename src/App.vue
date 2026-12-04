@@ -149,6 +149,8 @@ onUnmounted(() => {
           ><AppIcon name="document" /><span>面试清单</span></RouterLink
         ><RouterLink to="/profile" :class="{ selected: active('/profile') }"
           ><AppIcon name="history" /><span>学习记录</span></RouterLink
+        ><RouterLink to="/settings" :class="{ selected: active('/settings') }"
+          ><AppIcon name="settings" /><span>AI 设置</span></RouterLink
         >
       </nav>
       <div v-if="aiPage" id="ai-history-slot"></div>
