@@ -28,7 +28,7 @@ async function fixture(
 
 const payloadFor = (tables: Rows): TransferPayload => ({
   format: "zhixu-offline-db-transfer",
-  version: 3,
+  version: 4,
   exportedAt: "2026-12-05T00:00:00.000Z",
   sessionsExcluded: true,
   tables,
@@ -47,7 +47,7 @@ async function addUser(db: Database) {
   );
 }
 
-test("v3 transfers personal AI ciphertext and message order unchanged", async (t) => {
+test("v4 transfers personal AI ciphertext, message order, and memory revisions unchanged", async (t) => {
   const source = await fixture(t);
   await addUser(source);
   await source.query(
@@ -55,6 +55,31 @@ test("v3 transfers personal AI ciphertext and message order unchanged", async (t
   );
   await source.query(
     "INSERT INTO messages(id,conversation_id,role,text) VALUES('message','conversation','user','解释闭包')",
+  );
+  const summary = {
+    goals: [
+      {
+        text: "复习闭包",
+        sources: [{ messageId: "message", quote: "解释闭包" }],
+      },
+    ],
+    facts: [],
+    constraints: [],
+    decisions: [],
+    corrections: [],
+    openQuestions: [],
+    assumptions: [],
+  };
+  await source.query(
+    "INSERT INTO conversation_memories(conversation_id,version,enabled,fixed_background,summary,summary_origin,covered_through) VALUES('conversation',3,true,'使用 Vue3',$1::jsonb,'user',1)",
+    [JSON.stringify(summary)],
+  );
+  await source.query(
+    "INSERT INTO conversation_memory_revisions(conversation_id,version,memory) VALUES('conversation',2,$1::jsonb)",
+    [JSON.stringify({ fixedBackground: "早期背景", summary, enabled: true })],
+  );
+  await source.query(
+    "INSERT INTO conversation_memory_estimates(id,owner,conversation_id,base_version,provider_fingerprint,plan,expires_at) VALUES('estimate','learner','conversation',3,'test-provider','{}',now()+interval '5 minutes')",
   );
   await source.query("INSERT INTO releases(id,bank) VALUES(7,$1::jsonb)", [
     JSON.stringify({ questions: [{ id: "question-a" }] }),
@@ -77,7 +102,7 @@ test("v3 transfers personal AI ciphertext and message order unchanged", async (t
   assert.equal(typeof originalSettings.updated_at, "string");
   assert.equal(originalSettings.owner, "learner");
   const envelope = envelopeFor(payloadFor(tables));
-  assert.equal(envelope.payload.version, 3);
+  assert.equal(envelope.payload.version, 4);
   assert.equal(JSON.stringify(envelope).includes(apiKey), false);
   assert.equal(JSON.stringify(envelope).includes(encryptionKey), false);
 
@@ -88,6 +113,22 @@ test("v3 transfers personal AI ciphertext and message order unchanged", async (t
   const restoredTables = await readTables(target);
   assert.deepEqual(restoredTables, tables);
   assert.deepEqual(restoredTables.user_ai_settings[0], originalSettings);
+  assert.equal(restored.tableCounts.conversation_memories, 1);
+  assert.equal(restored.tableCounts.conversation_memory_revisions, 1);
+  assert.deepEqual(
+    restoredTables.conversation_memories,
+    tables.conversation_memories,
+  );
+  assert.deepEqual(
+    restoredTables.conversation_memory_revisions,
+    tables.conversation_memory_revisions,
+  );
+  assert.equal(Object.hasOwn(tables, "conversation_memory_estimates"), false);
+  assert.equal(
+    (await target.query("SELECT 1 FROM conversation_memory_estimates")).rows
+      .length,
+    0,
+  );
   assert.equal(Object.hasOwn(tables, "conversation_catalogs"), false);
   assert.equal(
     (
@@ -141,10 +182,12 @@ test("legacy source export and v1 import add only an empty AI settings table wit
 
   const legacyTables = { ...tables };
   delete legacyTables.user_ai_settings;
+  delete legacyTables.conversation_memories;
+  delete legacyTables.conversation_memory_revisions;
   const legacy = envelopeFor({ ...payloadFor(legacyTables), version: 1 });
   const unchanged = JSON.stringify(legacy);
   const normalized = validateEnvelope(legacy);
-  assert.equal(normalized.version, 3);
+  assert.equal(normalized.version, 4);
   assert.deepEqual(normalized.tables.user_ai_settings, []);
   assert.equal(JSON.stringify(legacy), unchanged);
   assert.equal(Object.hasOwn(legacy.payload.tables, "user_ai_settings"), false);
@@ -200,6 +243,8 @@ test("v2 and legacy source exports preserve microsecond message order without wr
     0,
   );
   const oldTables = structuredClone(tables);
+  delete oldTables.conversation_memories;
+  delete oldTables.conversation_memory_revisions;
   oldTables.messages = oldTables.messages.map((row) => {
     const copy = { ...row };
     delete copy.sequence;
@@ -238,6 +283,36 @@ test("v2 and legacy source exports preserve microsecond message order without wr
     () => validateEnvelope(envelopeFor(unknownMetadata)),
     hasCode("UNEXPECTED_TABLES"),
   );
+});
+
+test("v3 archives and legacy read-only sources gain empty memory tables without source mutation", async (t) => {
+  const source = await fixture(t);
+  await addUser(source);
+  await source.query("DROP TABLE conversation_memory_estimates");
+  await source.query("DROP TABLE conversation_memory_revisions");
+  await source.query("DROP TABLE conversation_memories");
+  const tables = await readTables(source);
+  assert.deepEqual(tables.conversation_memories, []);
+  assert.deepEqual(tables.conversation_memory_revisions, []);
+  assert.equal(
+    (await assertKnownTables(source)).includes("conversation_memories"),
+    false,
+  );
+  const legacyTables = structuredClone(tables);
+  delete legacyTables.conversation_memories;
+  delete legacyTables.conversation_memory_revisions;
+  const envelope = envelopeFor({ ...payloadFor(legacyTables), version: 3 });
+  const original = JSON.stringify(envelope);
+  const normalized = validateEnvelope(envelope);
+  assert.equal(normalized.version, 4);
+  assert.equal(JSON.stringify(envelope), original);
+  const target = await fixture(t, false);
+  await restoreIntoEmpty(target, normalized);
+  assert.deepEqual(await readTables(target), tables);
+  const invalid = structuredClone(envelope);
+  invalid.payload.tables.conversation_memories = [];
+  invalid.sha256 = checksum(invalid.payload);
+  assert.throws(() => validateEnvelope(invalid), hasCode("UNEXPECTED_TABLES"));
 });
 
 test("source schema still rejects missing existing tables and unknown tables", async (t) => {

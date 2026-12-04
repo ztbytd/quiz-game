@@ -72,6 +72,11 @@ export async function migrate(db: Database) {
     `CREATE TABLE IF NOT EXISTS notes (id text PRIMARY KEY,owner text NOT NULL REFERENCES users(id),message_id text NOT NULL,title text NOT NULL,content text NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(owner,message_id))`,
     `ALTER TABLE notes ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1`,
     `CREATE TABLE IF NOT EXISTS user_ai_settings (owner text PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,base_url text NOT NULL,model text NOT NULL,api_key_cipher text NOT NULL,key_hint text NOT NULL,updated_at timestamptz NOT NULL DEFAULT now())`,
+    `CREATE TABLE IF NOT EXISTS conversation_memories (conversation_id text PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE,version integer NOT NULL DEFAULT 0,enabled boolean NOT NULL DEFAULT true,fixed_background text NOT NULL DEFAULT '',summary jsonb,summary_origin text,covered_through bigint NOT NULL DEFAULT 0,updated_at timestamptz NOT NULL DEFAULT now())`,
+    `CREATE TABLE IF NOT EXISTS conversation_memory_revisions (conversation_id text NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,version integer NOT NULL,memory jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(conversation_id,version))`,
+    `CREATE TABLE IF NOT EXISTS conversation_memory_estimates (id text PRIMARY KEY,owner text NOT NULL REFERENCES users(id),conversation_id text NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,base_version integer NOT NULL,provider_fingerprint text NOT NULL,plan jsonb NOT NULL,expires_at timestamptz NOT NULL,created_at timestamptz NOT NULL DEFAULT now())`,
+    `CREATE INDEX IF NOT EXISTS conversation_memory_estimates_owner ON conversation_memory_estimates(owner,expires_at)`,
+    `CREATE INDEX IF NOT EXISTS conversation_memory_runs ON runs(conversation_id,created_at DESC) WHERE kind='memory'`,
   ];
   await db.transaction(async (tx) => {
     // PostgreSQL can race on CREATE TABLE IF NOT EXISTS itself; serialize schema setup

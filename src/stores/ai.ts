@@ -44,6 +44,9 @@ export const useAiStore = defineStore("ai", () => {
     sending = ref(false),
     busy = ref(false);
   const historySupported = ref(false),
+    memorySupported = ref(false),
+    memoryRun = ref<RunSnapshot>(),
+    memoryConnectionError = ref(false),
     historyLoading = ref(false),
     historyError = ref(""),
     historyChanged = ref(false),
@@ -76,6 +79,67 @@ export const useAiStore = defineStore("ai", () => {
   const active = computed(
     () => !!run.value && ["queued", "running"].includes(run.value.status),
   );
+  const memoryActive = computed(
+    () => memoryRun.value?.conversation_id === current.value?.id &&
+      !!memoryRun.value && ["queued", "running"].includes(memoryRun.value.status),
+  );
+  let memoryUnsubscribe: (() => void) | undefined,
+    memoryPoll: ReturnType<typeof setInterval> | undefined,
+    memoryWatchVersion = 0;
+  function closeMemorySubscription(clear = false) {
+    memoryWatchVersion++;
+    memoryUnsubscribe?.();
+    memoryUnsubscribe = undefined;
+    if (memoryPoll) clearInterval(memoryPoll);
+    memoryPoll = undefined;
+    memoryConnectionError.value = false;
+    if (clear) memoryRun.value = undefined;
+  }
+  function watchMemoryRun(value: RunSnapshot) {
+    if (!memorySupported.value || value.kind !== "memory" ||
+      value.conversation_id !== current.value?.id) return;
+    if (!new RunStreamCursor(value.id).snapshot(memoryRun.value, value)) return;
+    if (memoryRun.value?.id === value.id && memoryRun.value.status === value.status &&
+      ["queued", "running"].includes(value.status)) return;
+    closeMemorySubscription();
+    memoryRun.value = value;
+    if (!["queued", "running"].includes(value.status)) return;
+    const version = memoryWatchVersion, owner = user.value?.id;
+    const cursor = new RunStreamCursor(value.id);
+    cursor.snapshot(undefined, value);
+    const valid = () => version === memoryWatchVersion && owner === user.value?.id &&
+      memoryRun.value?.id === value.id && current.value?.id === value.conversation_id;
+    const accept = (snapshot: RunSnapshot) => {
+      if (!valid() || !cursor.snapshot(memoryRun.value, snapshot)) return;
+      memoryRun.value = snapshot;
+      memoryConnectionError.value = false;
+      if (!["queued", "running"].includes(snapshot.status)) {
+        closeMemorySubscription();
+        void api<typeof usage.value>("/usage").then((budget) => {
+          if (owner === user.value?.id) usage.value = budget;
+        }).catch(() => {});
+      }
+    };
+    const recover = () => {
+      if (!valid()) return;
+      memoryConnectionError.value = true;
+      if (!memoryPoll) memoryPoll = setInterval(() => {
+        if (!valid()) return;
+        void api<RunSnapshot>(`/runs/${value.id}`).then(accept).catch(() => {
+          if (valid()) memoryConnectionError.value = true;
+        });
+      }, 1800);
+    };
+    memoryUnsubscribe = subscribeRun(value.id, accept, recover, {
+      delta: () => {},
+      connected: () => {
+        if (!valid()) return;
+        memoryConnectionError.value = false;
+        if (memoryPoll) clearInterval(memoryPoll);
+        memoryPoll = undefined;
+      },
+    });
+  }
   let unsubscribe: (() => void) | undefined,
     poll: ReturnType<typeof setInterval> | undefined;
   let subscriptionVersion = 0,
@@ -96,6 +160,7 @@ export const useAiStore = defineStore("ai", () => {
     viewVersion++;
     messageController?.abort();
     closeSubscription();
+    closeMemorySubscription(true);
   }
   function report(e: unknown) {
     error.value = e instanceof Error ? e.message : "请求失败，请重试";
@@ -261,6 +326,9 @@ export const useAiStore = defineStore("ai", () => {
     user.value = me.user;
     enabled.value = me.enabled;
     historySupported.value = supported;
+    const supportsMemory = me.capabilities?.conversationMemory === 1;
+    if (!supportsMemory) closeMemorySubscription(true);
+    memorySupported.value = supportsMemory;
   }
   let initPromise: Promise<void> | undefined;
   function init() {
@@ -285,6 +353,7 @@ export const useAiStore = defineStore("ai", () => {
         user.value = undefined;
         resetHistory();
         historySupported.value = false;
+        memorySupported.value = false;
         newChat();
       } else report(e);
     } finally {
@@ -336,6 +405,7 @@ export const useAiStore = defineStore("ai", () => {
     messages.value = [];
     resetHistory();
     historySupported.value = false;
+    memorySupported.value = false;
     run.value = undefined;
     candidates.value = [];
     for (const key of Object.keys(localStorage))
@@ -406,6 +476,7 @@ export const useAiStore = defineStore("ai", () => {
     resetMessageWindow();
     messageController = new AbortController();
     closeSubscription();
+    closeMemorySubscription(true);
     current.value = undefined;
     messages.value = [];
     run.value = undefined;
@@ -423,7 +494,9 @@ export const useAiStore = defineStore("ai", () => {
       conversationUnavailable.value = false;
       run.value = undefined;
       // Runs arrive newest first; a successful reply supersedes older failures.
-      const latest: AiRun | undefined = data.runs[0];
+      const latest: AiRun | undefined = data.runs.find((item) => item.kind !== "memory");
+      const latestMemory = data.runs.find((item) => item.kind === "memory");
+      if (latestMemory) watchMemoryRun(latestMemory);
       if (
         latest &&
         ["queued", "running", "outcome_unknown", "failed", "canceled"].includes(
@@ -539,6 +612,7 @@ export const useAiStore = defineStore("ai", () => {
     viewVersion++;
     resetMessageWindow();
     closeSubscription();
+    closeMemorySubscription(true);
     current.value = undefined;
     messages.value = [];
     run.value = undefined;
@@ -686,6 +760,7 @@ export const useAiStore = defineStore("ai", () => {
     if (
       !text.trim() ||
       active.value ||
+      memoryActive.value ||
       sending.value ||
       busy.value ||
       conversationUnavailable.value
@@ -864,6 +939,11 @@ export const useAiStore = defineStore("ai", () => {
     sending,
     busy,
     active,
+    memorySupported,
+    memoryRun,
+    memoryActive,
+    memoryConnectionError,
+    watchMemoryRun,
     historySupported,
     historyLoading,
     historyError,

@@ -15,6 +15,7 @@ import { questionById } from "../data/content";
 import AiMarkdown from "../components/AiMarkdown.vue";
 import AiInterviewReport from "../components/AiInterviewReport.vue";
 import AiHistoryStatus from "../components/AiHistoryStatus.vue";
+import AiMemoryPanel from "../components/AiMemoryPanel.vue";
 import AppIcon from "../components/AppIcon.vue";
 import AppDialog from "../components/AppDialog.vue";
 import { useStreamText } from "../composables/useStreamText";
@@ -40,6 +41,7 @@ const text = ref(""),
   historyOpen = ref(false),
   search = ref(""),
   contextOpen = ref(false),
+  memoryOpen = ref(false),
   newContent = ref(false),
   copied = ref(""),
   savedNote = ref("");
@@ -64,6 +66,26 @@ const transcript = ref<HTMLElement>(),
   accountOpen = ref(false),
   historyTarget = ref(false);
 const ready = ref(false);
+const memoryConversationId = computed(() => !props.embedded && typeof route.params.id === "string"
+  ? route.params.id : ai.current?.id);
+const contextNotice = computed(() => {
+  const message = ai.run?.output?.contextNotice?.message;
+  return typeof message === "string" ? message : "";
+});
+watch([() => ai.user?.id, () => ai.current?.id], () => { memoryOpen.value = false; }, { flush: "sync" });
+async function openMemorySource(messageId: string) {
+  const conversationId = ai.current?.id;
+  if (!conversationId) return;
+  memoryOpen.value = false;
+  if (props.embedded || (route.params.id === conversationId && route.query.message === messageId))
+    await openMessageView(conversationId, messageId);
+  else await openConversation(conversationId, messageId);
+}
+function openMemory(event: MouseEvent) {
+  if (event.currentTarget instanceof HTMLButtonElement)
+    event.currentTarget.focus({ preventScroll: true });
+  memoryOpen.value = true;
+}
 const questionId = ref(
   props.question?.id || String(route.query.question || ""),
 );
@@ -490,7 +512,7 @@ async function send(
   action: "chat" | "assess" | "followup" | "recap" = nextAction.value,
   override?: string,
 ) {
-  if (composing.value) return;
+  if (composing.value || ai.memoryActive) return;
   const value = override || text.value;
   if (!value.trim()) return;
   const key = draftKey.value;
@@ -647,7 +669,7 @@ async function login(event: Event) {
     password.value = "";
     invitation.value = "";
     passwordVisible.value = false;
-    if (route.params.id)
+    if (route.params.id && String(route.params.id) !== ai.current?.id)
       await openMessageView(
         String(route.params.id),
         typeof route.query.message === "string"
@@ -794,6 +816,8 @@ onBeforeUnmount(() => {
         ai.current?.title || (isInterview ? "AI 模拟面试" : "AI")
       }}</strong>
       <div class="ai-header-actions">
+        <button v-if="ai.memorySupported && ai.current && ai.user" class="ai-memory-trigger"
+          aria-label="对话记忆" @click="openMemory"><AppIcon name="document" :size="17" /><span>记忆</span></button>
         <RouterLink
           v-if="embedded && ai.current"
           :to="'/ai/' + ai.current.id"
@@ -831,7 +855,7 @@ onBeforeUnmount(() => {
           : `第 ${ai.current?.context.interviewState?.main || 0}/${ai.current?.context.interview?.mainQuestions || interviewOptions.mainQuestions} 组 · 根据回答追问，结束后集中复盘。`
       }}</span><button
         v-if="ai.messages.length && !interviewFinished"
-        :disabled="ai.active"
+        :disabled="ai.active || ai.memoryActive"
         @click="
           send(
             'recap',
@@ -1499,6 +1523,8 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <p v-if="ai.error" class="ai-error" role="alert">{{ ai.error }}</p>
+          <p v-if="contextNotice" class="ai-context-notice" role="status">{{ contextNotice }}</p>
+          <p v-if="ai.memoryActive" class="ai-context-notice" role="status">正在整理对话记忆。<button @click="openMemory">查看进度</button></p>
           <div
             class="ai-composer"
             @focusin="focusInput"
@@ -1540,6 +1566,7 @@ onBeforeUnmount(() => {
                 !ai.enabled ||
                 interviewFinished ||
                 ai.busy ||
+                ai.memoryActive ||
                 ai.conversationUnavailable
               "
               @compositionstart="compositionStart"
@@ -1552,7 +1579,7 @@ onBeforeUnmount(() => {
                 ><AppIcon name="experiment" :size="17" />生成练习</RouterLink
               ><button
                 v-if="contextQuestion && !isInterview"
-                :disabled="ai.active || ai.sending || !linkedAnswer"
+                :disabled="ai.active || ai.memoryActive || ai.sending || !linkedAnswer"
                 @click="
                   send(
                     'assess',
@@ -1563,7 +1590,7 @@ onBeforeUnmount(() => {
                 点评回答</button
               ><button
                 v-if="ai.messages.length > 2 && !isInterview"
-                :disabled="ai.active || ai.sending"
+                :disabled="ai.active || ai.memoryActive || ai.sending"
                 @click="
                   send(
                     'recap',
@@ -1588,6 +1615,7 @@ onBeforeUnmount(() => {
                   ai.sending ||
                   !ai.enabled ||
                   ai.busy ||
+                  ai.memoryActive ||
                   ai.conversationUnavailable
                 "
                 @click="send()"
@@ -1606,6 +1634,9 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </template>
+    <AiMemoryPanel v-if="ai.memorySupported && ai.user && memoryConversationId"
+      :key="ai.user.id + ':' + memoryConversationId" v-model:open="memoryOpen"
+      :owner-id="ai.user.id" :conversation-id="memoryConversationId" @source="openMemorySource" />
     <AppDialog v-model:open="notesOpen" label="我的笔记">
       <aside class="ai-context-panel">
         <header>
@@ -1897,6 +1928,10 @@ onBeforeUnmount(() => {
   margin-left: auto;
   flex-shrink: 0;
 }
+.ai-memory-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: .8125rem; color: var(--primary); }
+.ai-memory-trigger:hover { background: #eaf0e6; }
+.ai-context-notice { margin: 0 0 8px; color: var(--muted); font-size: .8125rem; line-height: 1.5; }
+.ai-context-notice button { border: 0; background: transparent; color: var(--primary); font: inherit; padding: 4px; }
 .ai-header .icon-button {
   width: 38px;
   height: 38px;

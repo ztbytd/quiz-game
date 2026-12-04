@@ -11,8 +11,15 @@ type Table = {
   textCast?: readonly string[];
 };
 
-// Version 3 adds stable message sequence values; catalog metadata is rebuilt.
-const auxiliaryTables = ["conversation_catalogs"];
+// Version 4 preserves memory and revisions; transient estimates are not restored.
+const memoryTables = new Set([
+  "conversation_memories",
+  "conversation_memory_revisions",
+]);
+const auxiliaryTables = [
+  "conversation_catalogs",
+  "conversation_memory_estimates",
+];
 export const transferTables: readonly Table[] = [
   {
     name: "users",
@@ -68,6 +75,29 @@ export const transferTables: readonly Table[] = [
     order: ["id"],
     json: ["input", "output"],
     textCast: ["lease_until", "usage_day", "created_at", "updated_at"],
+  },
+  {
+    name: "conversation_memories",
+    columns: [
+      "conversation_id",
+      "version",
+      "enabled",
+      "fixed_background",
+      "summary",
+      "summary_origin",
+      "covered_through",
+      "updated_at",
+    ],
+    order: ["conversation_id"],
+    json: ["summary"],
+    textCast: ["covered_through", "updated_at"],
+  },
+  {
+    name: "conversation_memory_revisions",
+    columns: ["conversation_id", "version", "memory", "created_at"],
+    order: ["conversation_id", "version"],
+    json: ["memory"],
+    textCast: ["created_at"],
   },
   {
     name: "messages",
@@ -161,14 +191,15 @@ export class TransferError extends Error {
 export type Rows = Record<string, Array<Record<string, unknown>>>;
 export interface TransferPayload {
   format: "zhixu-offline-db-transfer";
-  version: 3;
+  version: 4;
   exportedAt: string;
   sessionsExcluded: true;
   tables: Rows;
 }
 export interface TransferEnvelope {
   payload:
-    TransferPayload | (Omit<TransferPayload, "version"> & { version: 1 | 2 });
+    | TransferPayload
+    | (Omit<TransferPayload, "version"> & { version: 1 | 2 | 3 });
   sha256: string;
 }
 
@@ -257,7 +288,7 @@ export function validateEnvelope(value: unknown): TransferPayload {
   if (
     !payload ||
     payload.format !== "zhixu-offline-db-transfer" ||
-    ![1, 2, 3].includes(payload.version) ||
+    ![1, 2, 3, 4].includes(payload.version) ||
     payload.sessionsExcluded !== true ||
     typeof payload.exportedAt !== "string" ||
     !Number.isFinite(Date.parse(payload.exportedAt)) ||
@@ -269,7 +300,9 @@ export function validateEnvelope(value: unknown): TransferPayload {
     throw new TransferError("CHECKSUM_MISMATCH");
   const expected = transferTables
     .filter(
-      (table) => payload.version !== 1 || table.name !== "user_ai_settings",
+      (table) =>
+        (payload.version !== 1 || table.name !== "user_ai_settings") &&
+        (payload.version >= 4 || !memoryTables.has(table.name)),
     )
     .map((table) => table.name)
     .sort();
@@ -279,10 +312,13 @@ export function validateEnvelope(value: unknown): TransferPayload {
   // Keep the caller's envelope unchanged, including its original checksum.
   const normalized: TransferPayload = {
     ...payload,
-    version: 3,
+    version: 4,
     tables: {
       ...payload.tables,
       ...(payload.version === 1 ? { user_ai_settings: [] } : {}),
+      ...(payload.version < 4
+        ? { conversation_memories: [], conversation_memory_revisions: [] }
+        : {}),
       ...(payload.version < 3
         ? { messages: legacyMessages(payload.tables.messages) }
         : {}),
@@ -349,9 +385,15 @@ export async function assertKnownTables(db: Sql, allowMissing = false) {
       expected.some(
         (name) =>
           name !== "user_ai_settings" &&
+          !memoryTables.has(name) &&
           !auxiliaryTables.includes(name) &&
           !names.includes(name),
       ))
+  )
+    throw new TransferError("UNEXPECTED_DATABASE_SCHEMA");
+  if (
+    !allowMissing &&
+    [...memoryTables].filter((name) => names.includes(name)).length === 1
   )
     throw new TransferError("UNEXPECTED_DATABASE_SCHEMA");
   return names;
@@ -368,7 +410,10 @@ export async function readTables(db: Sql): Promise<Rows> {
   const tables: Rows = Object.create(null);
   for (const table of transferTables) {
     // Offline exports must not migrate or otherwise write to a legacy source.
-    if (table.name === "user_ai_settings" && !present.has(table.name)) {
+    if (
+      (table.name === "user_ai_settings" || memoryTables.has(table.name)) &&
+      !present.has(table.name)
+    ) {
       tables[table.name] = [];
       continue;
     }

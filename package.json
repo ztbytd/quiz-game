@@ -36,6 +36,9 @@
     "test:ai-navigation:webkit": "node scripts/verify-ai-navigation.cjs --webkit",
     "test:history": "node scripts/verify-history-search.cjs",
     "test:history:webkit": "node scripts/verify-history-search.cjs --webkit",
+    "test:memory": "node scripts/verify-memory.cjs",
+    "test:memory:webkit": "node scripts/verify-memory.cjs --webkit",
+    "test:memory:live": "tsx scripts/verify-memory-live.ts",
     "test:layout": "node scripts/verify-layout.cjs",
     "test:layout:webkit": "node scripts/verify-layout.cjs --webkit",
     "start:api": "node server/index.ts"

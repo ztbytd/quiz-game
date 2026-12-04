@@ -2,6 +2,8 @@ import { database } from "./db.ts";
 import { createApp } from "./app.ts";
 import { provider } from "./provider.ts";
 import { existsSync } from "node:fs";
+import type { ProviderConfig } from "./provider.ts";
+import { tokenLimitField } from "./provider-defaults.ts";
 if (existsSync("server/.env.local")) process.loadEnvFile("server/.env.local");
 const prod = process.env.NODE_ENV === "production";
 if (prod && !process.env.APP_ORIGIN?.startsWith("https://"))
@@ -10,11 +12,14 @@ const db = await database(
   process.env.DATABASE_URL,
   process.env.LOCAL_DATABASE_PATH || "server/data",
 );
-const defaultProviderConfig = process.env.AI_API_KEY
+const defaultProviderConfig: ProviderConfig | undefined = process.env.AI_API_KEY
   ? {
       baseUrl: process.env.AI_BASE_URL || "https://api.deepseek.com/v1",
       model: process.env.AI_MODEL || "deepseek-flash",
       apiKey: process.env.AI_API_KEY,
+      tokenLimitField: tokenLimitField(
+        process.env.AI_BASE_URL || "https://api.deepseek.com/v1",
+      ),
     }
   : undefined;
 const { app } = await createApp({
@@ -29,6 +34,7 @@ const { app } = await createApp({
   aiConfigEncryptionKey: process.env.AI_CONFIG_ENCRYPTION_KEY,
   allowPrivateAiUrls: process.env.AI_ALLOW_PRIVATE_URLS === "true",
   complete: defaultProviderConfig ? provider(defaultProviderConfig) : undefined,
+  contextInputByteLimit: Number(process.env.AI_CONTEXT_INPUT_BYTES || 49152),
 });
 if (process.env.SERVICE_ROLE !== "worker")
   await app.listen({

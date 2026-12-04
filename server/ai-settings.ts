@@ -1,7 +1,13 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+} from "node:crypto";
 import { z } from "zod";
 import type { Database } from "./db.ts";
 import { provider, type Complete, type ProviderConfig } from "./provider.ts";
+import { tokenLimitField } from "./provider-defaults.ts";
 import {
   normalizeProviderUrl,
   personalProviderRequest,
@@ -135,20 +141,50 @@ export function createAiSettings(options: SettingsOptions) {
       baseUrl: normalized,
       model,
       apiKey,
-      tokenLimitField:
-        new URL(normalized).hostname === "api.openai.com"
-          ? "max_completion_tokens"
-          : "max_tokens",
+      tokenLimitField: tokenLimitField(normalized),
       request: personalProviderRequest(allowPrivateUrls),
     };
   }
-  async function resolve(owner: string) {
+  function identity(row?: SettingsRow) {
+    const model = row?.model || options.defaultConfig?.model || defaultModel;
+    const baseUrl =
+      row?.base_url || options.defaultConfig?.baseUrl || defaultUrl;
+    // Only a digest leaves the configuration manager; credentials stay in its closure.
+    const fingerprint = createHash("sha256")
+      .update(
+        JSON.stringify(
+          row
+            ? { source: "personal", model, baseUrl, cipher: row.api_key_cipher }
+            : {
+                source: "site",
+                model,
+                baseUrl,
+                key: options.defaultConfig?.apiKey || "injected-provider",
+              },
+        ),
+      )
+      .digest("hex");
+    return {
+      fingerprint,
+      model,
+      baseUrl,
+      configured: !!row || !!options.complete,
+    };
+  }
+  async function describe(owner: string) {
+    return identity(await read(owner));
+  }
+  async function capture(owner: string) {
     const row = await read(owner);
-    return row
+    const complete = row
       ? make(
           config(row.base_url, row.model, decrypt(owner, row.api_key_cipher)),
         )
       : options.complete;
+    return { ...identity(row), complete };
+  }
+  async function resolve(owner: string) {
+    return (await capture(owner)).complete;
   }
   async function enabled(owner: string) {
     if (options.dailyTokens <= 0) return false;
@@ -285,6 +321,8 @@ export function createAiSettings(options: SettingsOptions) {
     clear,
     test,
     resolve,
+    describe,
+    capture,
     enabled,
     configurationAvailable: available,
   };

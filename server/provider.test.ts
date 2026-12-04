@@ -102,6 +102,32 @@ test("DeepSeek uses max_tokens, disables thinking, and reads usage from the fina
   assert.deepEqual(deltas, ['{"answer":"校验请求序号"}']);
   assert.deepEqual(result, { text: '{"answer":"校验请求序号"}', tokens: 87 });
 });
+test("DeepSeek Flash through a compatible proxy keeps its token and thinking parameters", async (t) => {
+  let body: any;
+  t.mock.method(globalThis, "fetch", async (_url: any, options: any) => {
+    body = JSON.parse(options.body);
+    return new Response(
+      'data: {"choices":[{"delta":{"content":"可用"},"finish_reason":"stop"}],"usage":{"total_tokens":12}}\n\ndata: [DONE]\n\n',
+      { headers: { "content-type": "text/event-stream" } },
+    );
+  });
+  const result = await provider({
+    baseUrl: "https://compatible.example/v1",
+    apiKey: "fake-test-key",
+    model: "deepseek-v4.1-flash",
+  })([{ role: "user", content: "连通性测试" }], {
+    structured: true,
+    maxTokens: 1200,
+    signal: AbortSignal.timeout(3000),
+  });
+  assert.equal(body.max_tokens, 1200);
+  assert.equal(body.max_completion_tokens, undefined);
+  assert.deepEqual(body.thinking, { type: "disabled" });
+  assert.equal(body.stream, true);
+  assert.equal(body.response_format.type, "json_object");
+  assert.equal(result.text, "可用");
+});
+
 test("truncated stream is rejected rather than saved as a completed answer", async (t) => {
   t.mock.method(
     globalThis,

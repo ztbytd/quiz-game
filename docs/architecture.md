@@ -31,6 +31,8 @@ flowchart TB
 | `server/provider-request.ts`               | 个人模型地址校验、DNS 固定与请求传输             |
 | `server/conversation-history.ts`           | 账号会话分页、字面检索、消息窗口和位置游标       |
 | `server/history-schema.ts`                 | 消息顺序、目录版本、触发器和恢复序列校验         |
+| `server/conversation-memory.ts`            | 记忆来源、版本、范围预算、整理计划和聊天上下文   |
+| `packages/contracts/memory.ts`            | 背景、摘要、预估、任务结果与上下文范围共享契约   |
 | `server/prompts.ts`                        | 分任务提示词及版本                               |
 | `server/quality.ts`                        | 近似重复识别与独立内容复核                       |
 | `src/data/content.ts`                      | 内容激活、公共与个人同步、查询索引               |
@@ -44,6 +46,8 @@ flowchart TB
 每个登录账号均可维护个人模型配置；未配置时使用站点默认服务。Worker 在任务开始执行时按 owner 读取并固定 provider，格式修复及内容复核使用同一配置。个人模型请求校验实际连接的 DNS 地址，限制私有网络访问、重定向及响应大小。配置流程和自建服务部署见 [个人 AI 设置](personal-ai-settings.md)。
 
 会话历史由服务端按账号检索标题和消息正文，使用版本绑定游标；消息按稳定顺序分批读取，搜索结果可定位原消息。目录触发器覆盖旧后端写入，离线转移保存消息顺序并重建目录元数据。协议、兼容与验收见 [完整会话历史与检索](history-search.md)。
+
+对话记忆以会话为边界，固定背景保存不调用模型，主动整理先预估范围和用量，再创建独立持久任务。当前记忆、修订与短期计划分开保存；发布同时验证版本、运行状态、执行令牌与来源，未知结果不隐式重试。普通聊天按保守字节预算加入有效记忆和完整近期轮次，未包含的消息范围在界面显示。数据保护、接口与验收见 [对话记忆](conversation-memory.md)。
 
 ## 内容和学习状态
 

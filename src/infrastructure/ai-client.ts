@@ -47,7 +47,7 @@ export interface Identity {
   user: AiUser;
   enabled: boolean;
   csrf: string;
-  capabilities?: { conversationHistory?: number };
+  capabilities?: { conversationHistory?: number; conversationMemory?: number };
 }
 export const clearIdentity = () => {
   csrf = "";

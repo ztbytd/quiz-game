@@ -106,7 +106,7 @@ export async function exportLocalDb(options: ExportOptions) {
       );
       const payload = {
         format: "zhixu-offline-db-transfer" as const,
-        version: 3 as const,
+        version: 4 as const,
         exportedAt: new Date().toISOString(),
         sessionsExcluded: true as const,
         tables: await readTables(tx),

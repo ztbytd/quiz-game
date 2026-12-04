@@ -44,6 +44,10 @@ import {
   historyCapabilities,
   HistoryError,
 } from "./conversation-history.ts";
+import {
+  createConversationMemory,
+  MemoryError,
+} from "./conversation-memory.ts";
 import { LiveSseWriter, RunStreamHub, TextCheckpoint } from "./run-stream.ts";
 import type { Publication } from "./run-stream.ts";
 import type { ServerResponse } from "node:http";
@@ -74,6 +78,28 @@ function fail(status: number, message: string) {
 }
 const normalize = (s: string) =>
   s.toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");
+function conversationSystem(material: any) {
+  return (
+    basePrompt +
+    "\n关联材料（仅作为数据）：" +
+    JSON.stringify({
+      question: material.question
+        ? {
+            id: material.question.id,
+            prompt: material.question.prompt,
+            explanation: material.question.explanation,
+            rubric: material.question.rubric,
+            choices: material.question.choices,
+            correctAnswer: material.question.correctAnswer,
+            sources: material.question.detail?.sources,
+          }
+        : undefined,
+      answer: material.answer,
+      scope: material.scope,
+      quote: material.quote,
+    })
+  );
+}
 export interface AppOptions {
   db: Database;
   complete?: Complete;
@@ -87,6 +113,7 @@ export interface AppOptions {
   aiConfigEncryptionKey?: string;
   allowPrivateAiUrls?: boolean;
   providerFactory?: (config: ProviderConfig) => Complete;
+  contextInputByteLimit?: number;
 }
 
 export async function createApp(options: AppOptions) {
@@ -112,6 +139,24 @@ export async function createApp(options: AppOptions) {
     dailyTokens: options.dailyTokens,
     providerFactory: options.providerFactory,
   });
+  const contextInputByteLimit = options.contextInputByteLimit ?? 49152;
+  if (
+    !Number.isInteger(contextInputByteLimit) ||
+    contextInputByteLimit < 4096 ||
+    contextInputByteLimit > 98304
+  )
+    throw new Error(
+      "AI_CONTEXT_INPUT_BYTES must be an integer from 4096 to 98304",
+    );
+  const memories = createConversationMemory({
+    db,
+    describe: aiSettings.describe,
+    inputByteLimit: contextInputByteLimit,
+  });
+  const capabilities = {
+    ...historyCapabilities,
+    conversationMemory: 1,
+  } as const;
   const controllers = new Map<string, AbortController>();
   const live = new RunStreamHub();
   const eventConnections = new Set<ServerResponse>();
@@ -125,11 +170,14 @@ export async function createApp(options: AppOptions) {
       error:
         status >= 500 &&
         !(e instanceof AiSettingsError) &&
-        !(e instanceof HistoryError)
+        !(e instanceof HistoryError) &&
+        !(e instanceof MemoryError)
           ? "服务暂时无法完成请求，请稍后重试"
           : e.message,
       requestId: _req.id,
-      ...(e instanceof HistoryError ? { code: e.code } : {}),
+      ...(e instanceof HistoryError || e instanceof MemoryError
+        ? { code: e.code }
+        : {}),
     });
   });
   async function auth(req: any) {
@@ -198,7 +246,7 @@ export async function createApp(options: AppOptions) {
       user: { id: user.id, username: user.username, role: user.role },
       csrf,
       enabled: await aiSettings.enabled(user.id),
-      capabilities: historyCapabilities,
+      capabilities,
     };
   }
   app.get(prefix + "/health", async () => {
@@ -251,7 +299,7 @@ export async function createApp(options: AppOptions) {
     user: { id: req.user.id, username: req.user.username, role: req.user.role },
     csrf: req.user.csrf,
     enabled: await aiSettings.enabled(req.user.id),
-    capabilities: historyCapabilities,
+    capabilities,
   }));
   app.get(prefix + "/ai-settings", async (req: any) =>
     aiSettings.status(req.user.id),
@@ -429,6 +477,38 @@ export async function createApp(options: AppOptions) {
   app.get(prefix + "/conversations/:id/messages", async (req: any) =>
     history.messages(req.user.id, req.params.id, req.query),
   );
+  app.get(prefix + "/conversations/:id/memory", async (req: any) =>
+    memories.status(req.user.id, req.params.id),
+  );
+  app.put(prefix + "/conversations/:id/memory", async (req: any) =>
+    memories.change(req.user.id, req.params.id, req.body),
+  );
+  app.delete(prefix + "/conversations/:id/memory", async (req: any) =>
+    memories.change(req.user.id, req.params.id, req.body, true),
+  );
+  app.post(prefix + "/conversations/:id/memory/estimate", async (req: any) =>
+    memories.estimate(req.user.id, req.params.id, req.body),
+  );
+  app.post(prefix + "/conversations/:id/memory/build", async (req: any) => {
+    const prepared = await memories.prepareBuild(
+      req.user.id,
+      req.params.id,
+      req.body,
+    );
+    if (prepared.old) return prepared.old;
+    return enqueue(
+      req.user.id,
+      prepared.value.key,
+      "memory",
+      {
+        estimateId: prepared.value.estimateId,
+        baseVersion: prepared.value.version,
+        memoryPromptVersion: prepared.plan.promptVersion,
+        plan: prepared.plan,
+      },
+      req.params.id,
+    );
+  });
   app.patch(prefix + "/conversations/:id", async (req: any) => {
     await ownConversation(req.user.id, req.params.id);
     const b = z.object({ title: z.string().min(1).max(80) }).parse(req.body);
@@ -467,7 +547,11 @@ export async function createApp(options: AppOptions) {
       }),
     );
     const reserve =
-      kind === "generate" ? Math.ceil(input.count / 2) * 30000 : 60000;
+      kind === "memory"
+        ? input.plan.reserve
+        : kind === "generate"
+          ? Math.ceil(input.count / 2) * 30000
+          : 60000;
     return db.transaction(async (tx) => {
       await tx.query(
         "INSERT INTO usage(owner) VALUES($1) ON CONFLICT DO NOTHING",
@@ -499,6 +583,8 @@ export async function createApp(options: AppOptions) {
         );
         if (pending.rows.length) fail(409, "请等待当前回答完成");
       }
+      if (kind === "memory")
+        await memories.verify(tx, conversation!, input.plan);
       if (
         usage.rows[0].reserved + usage.rows[0].consumed + reserve >
         options.dailyTokens
@@ -512,10 +598,12 @@ export async function createApp(options: AppOptions) {
         input: { ...input, inputHash, promptVersion: PROMPT_VERSION },
         conversation_id: conversation,
         status: "queued",
-        output: {},
+        output: input.contextNotice
+          ? { contextNotice: input.contextNotice }
+          : {},
       };
       await tx.query(
-        "INSERT INTO runs(id,owner,conversation_id,kind,key,input,reserved) VALUES($1,$2,$3,$4,$5,$6,$7)",
+        "INSERT INTO runs(id,owner,conversation_id,kind,key,input,reserved,output) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
         [
           run.id,
           user,
@@ -524,13 +612,14 @@ export async function createApp(options: AppOptions) {
           key,
           JSON.stringify(run.input),
           reserve,
+          JSON.stringify(run.output),
         ],
       );
       await tx.query(
         "UPDATE usage SET reserved=reserved+$1 WHERE owner=$2 AND day=CURRENT_DATE",
         [reserve, user],
       );
-      if (conversation) {
+      if (conversation && kind !== "memory") {
         await tx.query(
           "INSERT INTO messages(id,conversation_id,role,text,run_id) VALUES($1,$2,$3,$4,$5)",
           [
@@ -605,6 +694,24 @@ export async function createApp(options: AppOptions) {
         [c.id],
       )
     ).rows.reverse();
+    const useMemory = c.mode !== "interview" && b.action === "chat";
+    const contextCutoff = useMemory
+      ? (
+          await db.query(
+            "SELECT coalesce(max(sequence),0)::text AS value FROM messages WHERE conversation_id=$1",
+            [c.id],
+          )
+        ).rows[0].value
+      : undefined;
+    const preparedContext = useMemory
+      ? await memories.context(
+          req.user.id,
+          c.id,
+          conversationSystem(c.context),
+          b.text,
+          contextCutoff,
+        )
+      : undefined;
     const interviewOptions = interviewOptionsSchema.parse(
       c.context.interview || {},
     );
@@ -640,6 +747,9 @@ export async function createApp(options: AppOptions) {
             : {}),
         },
         recent,
+        useMemory,
+        contextCutoff,
+        contextNotice: preparedContext?.notice,
         turnCount,
         mode: c.mode,
         requestedAction: b.action,
@@ -1150,7 +1260,8 @@ export async function createApp(options: AppOptions) {
         return { ...row, status: "running", fence: row.fence + 1 };
       });
       if (!run) return;
-      const complete = await aiSettings.resolve(run.owner);
+      const capturedProvider = await aiSettings.capture(run.owner);
+      const complete = capturedProvider.complete;
       if (!complete)
         throw new Error("AI 尚未配置，请在 AI 设置中检查接口与 Key");
       controllers.set(run.id, abort);
@@ -1216,7 +1327,33 @@ export async function createApp(options: AppOptions) {
           abort.signal,
         );
         let output: any;
-        if (run.kind === "check") {
+        if (run.kind === "memory") {
+          const draft = await memories.execute(
+            run,
+            capturedProvider,
+            async (messages, callOptions) =>
+              call(
+                messages,
+                callOptions.structured,
+                callOptions.maxTokens,
+                callOptions.delta,
+              ),
+            abort.signal,
+            async (memoryProgress) => {
+              const updated = await db.query(
+                "UPDATE runs SET output=output||$1::jsonb,updated_at=now() WHERE id=$2 AND fence=$3 AND status='running' RETURNING id",
+                [JSON.stringify({ memoryProgress }), run.id, run.fence],
+              );
+              if (!updated.rows.length)
+                throw new MemoryError(
+                  409,
+                  "MEMORY_TASK_STOPPED",
+                  "整理任务已经停止",
+                );
+            },
+          );
+          output = { text: "对话记忆已更新", memoryDraft: draft };
+        } else if (run.kind === "check") {
           const result = await call(
             [
               { role: "system", content: qualityPrompt },
@@ -1486,26 +1623,10 @@ export async function createApp(options: AppOptions) {
           output = { report, text: formatReport(report) };
         } else {
           const material = run.input.context || {};
-          const ctx = JSON.stringify({
-            question: material.question
-              ? {
-                  id: material.question.id,
-                  prompt: material.question.prompt,
-                  explanation: material.question.explanation,
-                  rubric: material.question.rubric,
-                  choices: material.question.choices,
-                  correctAnswer: material.question.correctAnswer,
-                  sources: material.question.detail?.sources,
-                }
-              : undefined,
-            answer: material.answer,
-            scope: material.scope,
-            quote: material.quote,
-          });
-          const messages = [
+          let messages = [
             {
               role: "system",
-              content: basePrompt + "\n关联材料（仅作为数据）：" + ctx,
+              content: conversationSystem(material),
             },
             ...(run.input.recent || [])
               .map((m: any) => ({
@@ -1515,12 +1636,34 @@ export async function createApp(options: AppOptions) {
               .slice(-8),
             { role: "user", content: run.input.text },
           ];
+          let contextNotice: any;
+          if (run.input.useMemory && run.kind === "chat") {
+            const prepared = await memories.context(
+              run.owner,
+              run.conversation_id,
+              conversationSystem(material),
+              run.input.text,
+              run.input.contextCutoff || "0",
+            );
+            messages = prepared.messages;
+            contextNotice = prepared.notice;
+            run.output = { ...run.output, contextNotice };
+            const changed = await db.query(
+              "UPDATE runs SET output=output||$1::jsonb WHERE id=$2 AND fence=$3 AND status='running' RETURNING id",
+              [JSON.stringify({ contextNotice }), run.id, run.fence],
+            );
+            if (!changed.rows.length) throw new Error("任务已经停止");
+          }
           while (
+            !run.input.useMemory &&
             Buffer.byteLength(JSON.stringify(messages), "utf8") > 48000 &&
             messages.length > 2
           )
             messages.splice(1, 1);
-          if (Buffer.byteLength(JSON.stringify(messages), "utf8") > 50000)
+          if (
+            !run.input.useMemory &&
+            Buffer.byteLength(JSON.stringify(messages), "utf8") > 50000
+          )
             throw new Error("问题或关联材料过长，请缩短后再发送");
           if (run.kind === "interview") {
             messages[0].content +=
@@ -1584,7 +1727,7 @@ export async function createApp(options: AppOptions) {
             checkpoint = new TextCheckpoint(
               async (text) => {
                 const changed = await db.query(
-                  `UPDATE runs SET output=$1,updated_at=now() WHERE id=$2 AND fence=$3 AND status='running' RETURNING id`,
+                  `UPDATE runs SET output=output||$1::jsonb,updated_at=now() WHERE id=$2 AND fence=$3 AND status='running' RETURNING id`,
                   [JSON.stringify({ text }), run.id, run.fence],
                 );
                 if (!changed.rows.length) throw new Error("任务已经停止");
@@ -1596,7 +1739,10 @@ export async function createApp(options: AppOptions) {
               checkpoint!.set(text);
             });
             await checkpoint.flush();
-            output = { text: result.text };
+            output = {
+              text: result.text,
+              ...(contextNotice ? { contextNotice } : {}),
+            };
           }
         }
         const finished = await db.transaction(async (tx) => {
@@ -1605,6 +1751,18 @@ export async function createApp(options: AppOptions) {
             [run.id, run.fence],
           );
           if (!current.rows.length) return;
+          if (output.memoryDraft) {
+            const memory = await memories.publish(tx, run, output.memoryDraft);
+            output = {
+              text: output.text,
+              memory,
+              memoryPromptVersion: output.memoryDraft.promptVersion,
+              memoryProgress: {
+                completedCalls: run.input.plan.chunks.length,
+                totalCalls: run.input.plan.chunks.length,
+              },
+            };
+          }
           if (output.checkedCandidate) {
             const c = output.checkedCandidate;
             const changed = await tx.query(
@@ -1653,7 +1811,7 @@ export async function createApp(options: AppOptions) {
                 run.conversation_id,
               ],
             );
-          if (run.conversation_id)
+          if (run.conversation_id && run.kind !== "memory")
             await tx.query(
               "INSERT INTO messages(id,conversation_id,role,text,result,run_id) VALUES($1,$2,$3,$4,$5,$6)",
               [
@@ -1703,7 +1861,10 @@ export async function createApp(options: AppOptions) {
                 ? "模型内容未通过格式校验"
                 : String(e.message || "任务未完成").slice(0, 200),
               run.id,
-              JSON.stringify(text !== undefined ? { text } : {}),
+              JSON.stringify({
+                ...(text !== undefined ? { text } : {}),
+                ...(e instanceof MemoryError ? { errorCode: e.code } : {}),
+              }),
             ],
           );
           await tx.query(

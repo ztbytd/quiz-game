@@ -29,7 +29,9 @@ export function provider(config: ProviderConfig): Complete {
     !(url.protocol === "http:" && (loopback || config.request))
   )
     throw new Error("模型接口必须使用 HTTPS");
-  const deepseek = url.hostname === "api.deepseek.com";
+  const deepseek =
+    url.hostname === "api.deepseek.com" ||
+    /^deepseek-(?:v4(?:\.\d+)?-(?:flash|pro)|flash)$/i.test(config.model);
   return async (messages, options) => {
     const response = await (config.request || fetch)(url, {
       method: "POST",
