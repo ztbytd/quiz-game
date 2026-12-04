@@ -257,12 +257,12 @@ async function importBackup() {
           </p>
           <p v-if="error" class="backup-error" role="alert">{{ error }}</p>
         </section>
-        <RouterLink to="/resume" class="resume-link panel"
+        <RouterLink to="/prepare" class="resume-link panel"
           ><div class="resume-link-icon">
             <AppIcon name="file" :size="22" />
           </div>
           <div>
-            <h2>简历与项目对照</h2>
+            <h2>面试准备清单</h2>
           </div>
           <AppIcon name="chevron-right" :size="18"
         /></RouterLink>

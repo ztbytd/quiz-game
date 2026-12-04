@@ -1,32 +1,48 @@
 <script setup lang="ts">
-import {computed, ref} from 'vue';
-import {RouterLink} from 'vue-router';
-import {bank, chainById} from '@/data/content';
-import type {CoverageItem} from '@/domain/types';
-import {useLearningStore} from '@/stores/learning';
-import AppIcon from '@/components/AppIcon.vue';
+import { computed, ref } from "vue";
+import { RouterLink } from "vue-router";
+import { bank, chainById } from "@/data/content";
+import type { CoverageItem } from "@/domain/types";
+import { useLearningStore } from "@/stores/learning";
+import AppIcon from "@/components/AppIcon.vue";
 
 const learning = useLearningStore(),
-  filter = ref('all'),
-  search = ref('');
-const str = (item: CoverageItem, key: string) => (typeof item[key] === 'string' ? (item[key] as string) : '');
+  filter = ref("all"),
+  search = ref("");
+const str = (item: CoverageItem, key: string) =>
+  typeof item[key] === "string" ? (item[key] as string) : "";
 const links = (item: CoverageItem) =>
   [
     ...new Set([
       ...(Array.isArray(item.existing) ? item.existing : []),
       ...(Array.isArray(item.added) ? item.added : []),
     ]),
-  ].filter((id): id is string => typeof id === 'string' && chainById.has(id));
+  ].filter((id): id is string => typeof id === "string" && chainById.has(id));
 const withEvidence = computed(
-  () => bank.coverage.filter((item) => learning.progress.evidence[item.id]?.trim()).length,
+  () =>
+    bank.coverage.filter((item) => learning.progress.evidence[item.id]?.trim())
+      .length,
 );
 const items = computed(() =>
   bank.coverage.filter((item) => {
-    if (filter.value === 'verify' && !item.verify) return false;
-    if (filter.value === 'pending' && learning.progress.evidence[item.id]?.trim()) return false;
-    if (filter.value === 'recorded' && !learning.progress.evidence[item.id]?.trim()) return false;
-    return [item.title, str(item, 'section'), str(item, 'basis'), str(item, 'evidence')]
-      .join(' ')
+    if (filter.value === "verify" && !item.verify) return false;
+    if (
+      filter.value === "pending" &&
+      learning.progress.evidence[item.id]?.trim()
+    )
+      return false;
+    if (
+      filter.value === "recorded" &&
+      !learning.progress.evidence[item.id]?.trim()
+    )
+      return false;
+    return [
+      item.title,
+      str(item, "section"),
+      str(item, "basis"),
+      str(item, "evidence"),
+    ]
+      .join(" ")
       .toLocaleLowerCase()
       .includes(search.value.trim().toLocaleLowerCase());
   }),
@@ -35,7 +51,8 @@ function done(item: CoverageItem) {
   const ids = links(item).flatMap((id) => chainById.get(id)?.questionIds || []);
   return {
     total: ids.length,
-    mastered: ids.filter((id) => learning.getRecord(id).status === 'mastered').length,
+    mastered: ids.filter((id) => learning.getRecord(id).status === "mastered")
+      .length,
   };
 }
 </script>
@@ -43,19 +60,23 @@ function done(item: CoverageItem) {
 <template>
   <div class="resume-page">
     <header class="page-heading">
-      <h1>简历对照</h1>
-      <p class="muted">对照简历准备项目细节，分清自己的职责、方案依据与结果证据。</p>
+      <h1>面试清单</h1>
+      <p class="muted">
+        按通用前端面试主题梳理知识、实践与表达，结合目标岗位安排复习。
+      </p>
     </header>
     <section class="evidence-intro panel">
       <div class="intro-icon"><AppIcon name="file" :size="27" /></div>
       <div>
-        <h2>简历练习清单</h2>
-        <p>题库提供追问方向。把你做过的内容、数据来源和关键决策，写进自己的项目笔记。</p>
+        <h2>通用备考清单</h2>
+        <p>
+          从语言、框架和工程实践中选择主题，练习关联追问，记录回答思路与需要补充的知识点。
+        </p>
       </div>
       <div class="evidence-count">
         <strong
           >{{ withEvidence }}<span>/ {{ bank.coverage.length }}</span></strong
-        ><small>已记录项目依据</small>
+        ><small>已整理回答要点</small>
       </div>
     </section>
     <div class="resume-tools">
@@ -63,22 +84,24 @@ function done(item: CoverageItem) {
         ><AppIcon name="search" :size="18" /><input
           v-model="search"
           type="search"
-          aria-label="搜索简历核对项目"
-          placeholder="搜索技能或项目关键词" /></label
+          aria-label="搜索面试清单"
+          placeholder="搜索知识点或面试场景" /></label
       ><label class="resume-filter"
         ><span>查看</span
-        ><select v-model="filter" aria-label="筛选核对项目">
-          <option value="all">全部项目</option>
-          <option value="pending">待记录依据</option>
+        ><select v-model="filter" aria-label="筛选面试清单">
+          <option value="all">全部主题</option>
+          <option value="pending">待整理</option>
           <option value="recorded">已有笔记</option>
-          <option value="verify">重点核实</option>
+          <option value="verify">重点准备</option>
         </select></label
       >
     </div>
-    <p class="list-count muted">{{ items.length }} 项 · 点击展开项目细节与关联练习</p>
+    <p class="list-count muted">
+      {{ items.length }} 项 · 展开查看准备重点与关联练习
+    </p>
     <div v-if="!items.length" class="empty-state panel">
       <AppIcon name="search" :size="30" />
-      <h2>没有匹配的项目</h2>
+      <h2>没有匹配的主题</h2>
       <p>调整筛选条件，或使用更短的关键词。</p>
       <button
         class="button button-quiet"
@@ -91,33 +114,52 @@ function done(item: CoverageItem) {
       </button>
     </div>
     <div v-else class="evidence-list">
-      <details v-for="item in items" :key="item.id" class="evidence-item panel" :data-coverage-id="item.id">
+      <details
+        v-for="item in items"
+        :key="item.id"
+        class="evidence-item panel"
+        :data-coverage-id="item.id"
+      >
         <summary>
-          <div class="evidence-status" :class="{recorded: learning.progress.evidence[item.id]?.trim()}">
-            <AppIcon :name="learning.progress.evidence[item.id]?.trim() ? 'check' : 'file'" :size="18" />
+          <div
+            class="evidence-status"
+            :class="{ recorded: learning.progress.evidence[item.id]?.trim() }"
+          >
+            <AppIcon
+              :name="
+                learning.progress.evidence[item.id]?.trim() ? 'check' : 'file'
+              "
+              :size="18"
+            />
           </div>
           <div class="evidence-title">
-            <span>{{ str(item, 'section') }}</span>
+            <span>{{ str(item, "section") }}</span>
             <h2>{{ item.title }}</h2>
           </div>
-          <span v-if="item.verify" class="verify-label">重点核实</span
+          <span v-if="item.verify" class="verify-label">重点准备</span
           ><AppIcon name="chevron-down" :size="18" />
         </summary>
         <div class="evidence-body">
           <div class="evidence-description">
-            <p v-if="str(item, 'basis')"><span>简历依据</span>{{ str(item, 'basis') }}</p>
-            <p v-if="str(item, 'evidence')"><span>准备重点</span>{{ str(item, 'evidence') }}</p>
+            <p v-if="str(item, 'basis')">
+              <span>考查范围</span>{{ str(item, "basis") }}
+            </p>
+            <p v-if="str(item, 'evidence')">
+              <span>练习要点</span>{{ str(item, "evidence") }}
+            </p>
           </div>
           <div v-if="links(item).length" class="linked-practice">
             <div class="linked-heading">
               <h3>从这些问题开始</h3>
-              <span>{{ done(item).mastered }} / {{ done(item).total }} 已掌握</span>
+              <span
+                >{{ done(item).mastered }} / {{ done(item).total }} 已掌握</span
+              >
             </div>
             <div class="linked-chains">
               <RouterLink
                 v-for="id in links(item)"
                 :key="id"
-                :to="{path: '/practice', query: {mode: 'oral', chain: id}}"
+                :to="{ path: '/practice', query: { mode: 'oral', chain: id } }"
                 ><span>{{ chainById.get(id)!.title }}</span
                 ><small>{{ chainById.get(id)!.questionIds.length }} 问</small
                 ><AppIcon name="chevron-right" :size="14"
@@ -125,14 +167,21 @@ function done(item: CoverageItem) {
             </div>
           </div>
           <label class="evidence-note" :for="'evidence-' + item.id"
-            ><span>我的项目依据</span
+            ><span>我的回答笔记</span
             ><textarea
               :id="'evidence-' + item.id"
               :value="learning.progress.evidence[item.id] || ''"
               rows="4"
-              placeholder="例如：我负责的模块、一次技术取舍、验证方法、结果数据的来源…"
-              @input="learning.setEvidence(item.id, ($event.target as HTMLTextAreaElement).value)"
-            /><small>自动保存到本机；可以在「我的学习」中导出备份。</small></label
+              placeholder="记录回答思路、示例、关键取舍和需要补充的知识点…"
+              @input="
+                learning.setEvidence(
+                  item.id,
+                  ($event.target as HTMLTextAreaElement).value,
+                )
+              "
+            /><small
+              >自动保存到本机；可以在「学习记录」中导出备份。</small
+            ></label
           >
         </div>
       </details>

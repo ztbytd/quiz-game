@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "2026.11.23-quality.2",
+  "version": "2026.12.04-general.1",
   "topics": [
     {
       "id": "0",
@@ -1263,7 +1263,7 @@
         },
         {
           "id": "parity",
-          "title": "19 个接口怎么证明迁对了",
+          "title": "接口迁移与兼容性验证",
           "kind": "chain",
           "questionIds": [
             "oral:parity:0",
@@ -1405,7 +1405,7 @@
         },
         {
           "id": "rate",
-          "title": "“不足 70% 到 99%”如何经得住追问",
+          "title": "上传成功率与优化归因",
           "kind": "chain",
           "questionIds": [
             "oral:rate:0",
@@ -3461,7 +3461,7 @@
         },
         {
           "id": "coverage",
-          "title": "“异常链路覆盖 90%”怎么计算",
+          "title": "异常链路测试与覆盖率",
           "kind": "chain",
           "questionIds": [
             "oral:coverage:0",
@@ -3472,7 +3472,7 @@
         },
         {
           "id": "pipeline",
-          "title": "“半天到 15 分钟”量的是什么",
+          "title": "CI/CD 发布效率与回滚",
           "kind": "chain",
           "questionIds": [
             "oral:pipeline:0",
@@ -4310,7 +4310,7 @@
     },
     {
       "id": "cross",
-      "title": "小程序、跨端与 Python 经历",
+      "title": "小程序、跨端与 Python 应用",
       "chainIds": [
         "subpackage",
         "mobile",
@@ -4489,7 +4489,7 @@
     },
     {
       "id": "resume-data",
-      "title": "简历补查：数据、缓存与工程部署",
+      "title": "数据、缓存与工程部署",
       "chainIds": [
         "rdata-sql-index",
         "rdata-mongo-model",
@@ -4503,7 +4503,7 @@
     },
     {
       "id": "resume-ui",
-      "title": "简历专项：前端交付与跨端集成",
+      "title": "前端交付与跨端集成",
       "chainIds": [
         "resume-recycle-bin",
         "resume-search-index",
@@ -4517,7 +4517,7 @@
     },
     {
       "id": "resume-integration",
-      "title": "简历专项：AI、测试与系统集成",
+      "title": "AI、测试与系统集成",
       "chainIds": [
         "integration-image-job",
         "integration-skill",
@@ -4643,7 +4643,7 @@
     },
     {
       "id": "parity",
-      "title": "19 个接口怎么证明迁对了",
+      "title": "接口迁移与兼容性验证",
       "groupId": "migration",
       "questionIds": [
         "oral:parity:0",
@@ -4741,7 +4741,7 @@
     },
     {
       "id": "rate",
-      "title": "“不足 70% 到 99%”如何经得住追问",
+      "title": "上传成功率与优化归因",
       "groupId": "upload",
       "questionIds": [
         "oral:rate:0",
@@ -4909,7 +4909,7 @@
     },
     {
       "id": "coverage",
-      "title": "“异常链路覆盖 90%”怎么计算",
+      "title": "异常链路测试与覆盖率",
       "groupId": "quality",
       "questionIds": [
         "oral:coverage:0",
@@ -4921,7 +4921,7 @@
     },
     {
       "id": "pipeline",
-      "title": "“半天到 15 分钟”量的是什么",
+      "title": "CI/CD 发布效率与回滚",
       "groupId": "quality",
       "questionIds": [
         "oral:pipeline:0",
@@ -10684,7 +10684,7 @@
     {
       "id": "quiz:6:2",
       "kind": "choice",
-      "prompt": "6 周完成 9000+ 行迁移零事故上线做了哪些保障？",
+      "prompt": "存量接口迁移上线，应怎样保障兼容性并控制发布风险？",
       "choices": [
         "只要新代码 TypeScript 编译通过，就能认定与 PHP 的运行时行为完全一致",
         "按接口做差异对比与边界验证，灰度观察关键指标，并保留可执行回滚",
@@ -10694,7 +10694,7 @@
       "correctAnswer": 1,
       "explanation": "我会围绕兼容、灰度、观测和回滚保障迁移。先按接口整理调用方、权限、字段和错误码，用正常与边界样例对比新旧行为；写接口还要核对最终副作用，并保持单一执行方。上线按小流量逐步切换，观察业务完成率、空列表比例和尾延迟，触发阈值就停止扩大。回滚前验证旧版本能读懂新产生的数据。迁移规模和周期说明工作量，这些检查才解释上线质量如何得到保障。",
       "detail": {
-        "example": "可这样说明个人工作：“我负责的接口先固定 Long、空值、错误码和权限拒绝样例；上线前验证原单号重试不会重复执行，上线后按接口看业务完成率和尾延迟。团队的 9000+ 行是迁移规模，我会再说明自己负责哪些接口。”只有确实完成的动作才用过去时陈述。",
+        "example": "以订单标识适配为例：先固定长整数、空值、错误码和权限拒绝样例，验证新旧响应及日志序列化一致；写接口使用同一业务标识重试，检查没有重复执行。灰度后按接口观察业务完成率和尾延迟，再结合交付记录说明各环节的负责范围。",
         "pitfalls": "“HTTP 200 没下降”不能证明兼容：空列表变多、金额字段被截断、权限错误映射错都可能不产生 HTTP 错误。零事故需要事故定义、观察窗口和告警范围。",
         "followups": [
           [
@@ -10704,7 +10704,8 @@
         ]
       },
       "topicId": "6",
-      "chainId": "parity"
+      "chainId": "parity",
+      "version": 2
     },
     {
       "id": "quiz:6:3",
@@ -10779,7 +10780,7 @@
     {
       "id": "quiz:7:2",
       "kind": "choice",
-      "prompt": "上传成功率从 70% 提升到 99% 做了哪些优化？",
+      "prompt": "怎样提高大文件上传成功率，并验证优化是否有效？",
       "choices": [
         "把并发数固定提升到最大，弱网也能依靠更多连接避免超时和服务端限流",
         "结合可恢复分片、受控重试和并发调节，按一致口径统计成功率",
@@ -10794,7 +10795,8 @@
         "pitfalls": "无权限、文件校验失败等错误不应无限重试。分别记录用户取消、超时、重试后完成与内容校验失败，说明成功率的统计窗口。"
       },
       "topicId": "7",
-      "chainId": "rate"
+      "chainId": "rate",
+      "version": 2
     },
     {
       "id": "quiz:7:3",
@@ -12262,12 +12264,13 @@
       "correctAnswer": 1,
       "explanation": "在 keydown 中先检查 event.isComposing 或通过 compositionstart/compositionend 维护的组合状态；组合期间的 Enter 用于确认候选字，不触发搜索。组合结束后再对正常 Enter 执行提交，并验证目标浏览器/输入法在 compositionend 与 keydown 边界的实际顺序，避免同次选词又触发提交。防抖只减少请求次数；请求还要带查询代际，避免旧关键字的响应覆盖新结果。",
       "detail": {
-        "example": "输入“快手”时，拼音阶段发出 kuai 的请求并不算错，错在这次请求的响应晚于最终“快手”的结果还去覆盖它。组合期间只维护输入框显示、不触发最终查询；选词结束按最终值走一次统一调度，并带上递增的查询序号，回写前核对序号。",
+        "example": "输入“天气”时，拼音阶段发出 tian 的请求并不算错，错在这次请求的响应晚于最终“天气”的结果还去覆盖它。组合期间只维护输入框显示、不触发最终查询；选词结束按最终值走一次统一调度，并带上递增的查询序号，回写前核对序号。",
         "code": "let composing = false;\n\ninput.addEventListener('compositionstart', () => { composing = true; });\ninput.addEventListener('compositionend', () => { composing = false; schedule(); });\n\ninput.addEventListener('keydown', (e) => {\n  if (e.key !== 'Enter') return;\n  if (composing || e.isComposing || e.keyCode === 229) return; // 选词确认，不提交\n  submit();\n});",
         "pitfalls": "只拦 compositionstart 不够，部分输入法在选词时先触发 keydown 再触发 compositionend，顺序因平台而异，必须用真实事件日志核对。禁用全部键盘提交会让用户失去回车搜索。防抖只降低请求频率，不保证响应顺序，仍需要查询序号。"
       },
       "topicId": "26",
-      "chainId": "media-ime"
+      "chainId": "media-ime",
+      "version": 2
     },
     {
       "id": "quiz:26:5",
@@ -12819,10 +12822,10 @@
       "id": "quiz:9:0",
       "kind": "oral",
       "prompt": "请做一个自我介绍（1分钟）。",
-      "explanation": "参考开场：我是叶正雄，有约五年研发经历，早期做 Python 数据采集，之后主要从事 Vue、React 和 Node.js 相关开发。最近在中软国际驻场腾讯，参与微信支付运营相关业务与接口迁移；此前在皓峰通讯参与文档协同平台，涉及大文件上传、文档权限和 BFF。我比较关注复杂业务状态、异常恢复和接口契约，今天可以结合接口迁移或上传恢复，展开讲方案选择、实现过程和验证方法。",
+      "explanation": "用“当前方向、关键能力、代表项目、岗位匹配”组织一分钟开场。可采用句式：“我是[姓名]，主要做[方向]，常用技术是[实际技术栈]。在[项目]中负责[具体范围]，围绕[问题]采用[方案]，通过[验证方式]确认结果。今天可以重点展开[一个熟悉的技术难点]。”选择一到两个能深入讨论的项目，讲清个人动作与结果来源；工作经历较少时，也可以使用实习或独立项目说明能力。",
       "detail": {
         "principle": "60 秒安排：10 秒交代岗位与技术背景，20 秒最近项目与个人职责，20 秒另一项能深入的难点，10 秒给出可追问入口。数字和“主导”只使用能解释统计及职责的表述。",
-        "pitfalls": "总研发年限与前端岗位时间要分开。不要把团队 19 个接口的迁移总量自动说成全部由个人完成，也不用逐段复述每份工作。",
+        "pitfalls": "经验年限应说明统计范围，团队交付规模与个人负责范围分别表达。开场优先保留与岗位有关的能力和项目，不必逐段复述全部经历。",
         "followups": [
           [
             "只让讲最熟悉的一件事？",
@@ -12832,20 +12835,22 @@
       },
       "topicId": "9",
       "chainId": "intro",
-      "label": "自我介绍"
+      "label": "自我介绍",
+      "version": 2
     },
     {
       "id": "quiz:9:1",
       "kind": "oral",
-      "prompt": "迁移 19 个 PHP 接口时遇到的最大挑战？怎么解决？(STAR 法则)",
+      "prompt": "如何用 STAR 讲清一次接口迁移中的技术挑战与解决过程？",
       "explanation": "可围绕“无损类型转换与兼容迁移”组织一个具体 STAR 回答：S，存量 PHP 接口依赖 RPC，迁移仍要兼容现有调用方；T，在负责范围内保持字段、权限、错误码与副作用一致；A，列契约样例，定位 Long/Buffer/空值差异，把转换收敛到适配层，使用隔离数据验证写路径并分批切流；R，报告实际交付接口、验证结果与观察窗口。选择真正经历过的挑战填入，不能把示范直接当成个人事实。",
       "detail": {
         "example": "具体技术展开示例：相邻两个 64 位 ID 经 Number 转换后相同。沿 RPC→DTO→JSON→页面定位首次有损点，改成从 Long 直接转字符串；用相邻大整数回归并检查日志序列化。这样能回答“你具体解决了什么”，而不只是列分层名词。",
-        "pitfalls": "“六周、9000+ 行、零事故”是结果与规模，不是困难本身。追问时讲你亲手做的代码/样例/发布步骤及失败前后的证据。"
+        "pitfalls": "周期、代码规模和上线结果用于说明背景，技术挑战应落到具体约束、最初判断、实现动作与验证证据。结果是团队共同完成时，再说明个人贡献和协作分工。"
       },
       "topicId": "9",
       "chainId": "star",
-      "label": "STAR"
+      "label": "STAR",
+      "version": 2
     },
     {
       "id": "quiz:9:2",
@@ -13324,11 +13329,12 @@
     {
       "id": "oral:parity:3",
       "kind": "oral",
-      "prompt": "你说“零事故”，面试官问如何证明，怎么答？",
+      "prompt": "如果项目总结声称接口迁移“零事故”，应怎样给出可核对的证据？",
       "explanation": "我会把“零事故”的观察条件说清楚，包括发布范围、观察窗口、事故定义和告警覆盖。证据除了接口错误率，还包括业务完成率、关键字段差异、权限拒绝结果和人工反馈。这样可以解释在什么流量与时间范围内没有发现哪些问题。个人工作则落到负责的接口、联调样例和发布步骤，团队规模放在背景里，面试官能够沿具体动作继续核对。",
       "chainId": "parity",
       "stepIndex": 3,
-      "topicId": "6"
+      "topicId": "6",
+      "version": 2
     },
     {
       "id": "oral:parity:4",
@@ -14207,11 +14213,12 @@
     {
       "id": "oral:coverage:0",
       "kind": "oral",
-      "prompt": "你写了端到端测试，面试官问“90% 的分母是什么”，如何说明？",
+      "prompt": "如果测试报告声称异常场景覆盖率为 90%，应怎样说明分母与统计口径？",
       "explanation": "这里的覆盖率应对应一份明确版本的风险场景清单。例如识别出 10 个异常场景，其中 9 个有可执行用例和有效业务断言，设计覆盖率就是 90%。如果这 9 个本轮执行后只有 7 个通过，通过率是 7/9，稳定通过的场景占清单 7/10。报告中还要列出未覆盖项、失败原因和重试结果。把设计覆盖、执行结果与代码覆盖分开，数字才能说明下一步应该补什么。",
       "chainId": "coverage",
       "stepIndex": 0,
-      "topicId": "27"
+      "topicId": "27",
+      "version": 2
     },
     {
       "id": "oral:coverage:1",
@@ -14243,11 +14250,12 @@
     {
       "id": "oral:pipeline:0",
       "kind": "oral",
-      "prompt": "搭完 GitLab CI 和 Docker 后发布只要 15 分钟。你怎样描述原流程与新流程？",
+      "prompt": "发布流程改为 CI/CD 后，怎样比较改造前后的交付效率？",
       "explanation": "我会按从发起发布到业务验证完成的时间比较流程。旧流程如果包含本地打包、人工传包、逐台替换与验证，新流水线就应把依赖恢复、测试、构建、分批部署和冒烟检查都计入同一范围。各阶段记录开始结束时间，区分执行耗时与审批排队，再观察多次发布的中位数和尾部耗时。优化可能来自自动化、缓存或并行执行，最后还要确认失败停止和回滚能力随效率一起得到验证。",
       "chainId": "pipeline",
       "stepIndex": 0,
-      "topicId": "27"
+      "topicId": "27",
+      "version": 2
     },
     {
       "id": "oral:pipeline:1",
@@ -14271,10 +14279,11 @@
       "id": "oral:pipeline:3",
       "kind": "oral",
       "prompt": "回滚演练验证到什么程度才有意义？",
-      "explanation": "用代表性操作验证前端入口、静态资源、接口契约和数据兼容；记录恢复到能完成业务动作的时间。把构建 15 分钟与故障恢复时间分别度量。",
+      "explanation": "用代表性操作验证前端入口、静态资源、接口契约和数据兼容，记录恢复到能完成业务动作的时间。构建耗时、发布耗时与故障恢复时间分别度量，并明确各自的起止点和验收范围。",
       "chainId": "pipeline",
       "stepIndex": 3,
-      "topicId": "27"
+      "topicId": "27",
+      "version": 2
     },
     {
       "id": "oral:incident:0",
@@ -14799,11 +14808,12 @@
     {
       "id": "oral:eval:3",
       "kind": "oral",
-      "prompt": "简历列了 AI 技术，面试官让你说自己真的做过哪部分，怎么答？",
+      "prompt": "面试官问 AI 项目中你实际实现了哪些部分，怎样说明职责与技术深度？",
       "explanation": "选一个能展示的模块，说明输入、具体改动、观察到的一次失败及如何验证。个人试验、工具接入和生产服务各自说清范围；拿不出记录的提效比例不作个人结果。",
       "chainId": "eval",
       "stepIndex": 3,
-      "topicId": "18"
+      "topicId": "18",
+      "version": 2
     },
     {
       "id": "oral:memory:0",
@@ -15027,11 +15037,12 @@
     {
       "id": "oral:python:0",
       "kind": "oral",
-      "prompt": "早期做数据采集和 SaaS 交付，这段经历对现在的前端岗位有什么具体价值？",
+      "prompt": "数据处理和服务交付经验，怎样体现对前端岗位有价值的工程能力？",
       "explanation": "选一项自己确实完成的工作，例如授权数据源的任务调度、异常恢复或部署排查，讲清输入、失败处理和交付结果，再对应到今天的异步队列、接口验证或日志定位。",
       "chainId": "python",
       "stepIndex": 0,
-      "topicId": "30"
+      "topicId": "30",
+      "version": 2
     },
     {
       "id": "oral:python:1",
@@ -15054,20 +15065,22 @@
     {
       "id": "oral:python:3",
       "kind": "oral",
-      "prompt": "如何回答“Python 岗算不算前端经验”？",
-      "explanation": "先报总研发年限，再报前端岗位时间。选择一项可迁移能力作旁证，前端深度则用实际 Vue、React 项目的设计和验证来说明。",
+      "prompt": "跨技术栈转向前端岗位时，怎样说明经验与岗位能力的匹配？",
+      "explanation": "先说明研发经历与前端实践各自的范围，再将可迁移能力对应到岗位要求。例如数据任务的取消、恢复和资源管理，可对应前端异步流程与接口排错；部署交付经验可对应构建、日志和发布。最后用一个前端项目展开组件、状态、性能或测试细节，让面试官能核对已经具备的能力和继续学习的方向。",
       "chainId": "python",
       "stepIndex": 3,
-      "topicId": "30"
+      "topicId": "30",
+      "version": 2
     },
     {
       "id": "oral:intro:0",
       "kind": "oral",
-      "prompt": "按这份简历做 60 秒开场，怎样安排信息？",
-      "explanation": "参考开场：你好，我是叶正雄，有约五年开发经历，早期做 Python 数据采集，后来主要做前端及 Node.js 协同开发。最近在中软国际驻场腾讯，参与微信支付运营相关业务，接触分账、权限和异常链路的页面与接口；此前在皓峰通讯参与文档协同平台，涉及大文件上传、文档权限和 BFF。技术上主要使用 Vue、React、TypeScript，也在使用 AI 编程工具。今天可以重点聊接口迁移的兼容处理，以及上传恢复和权限一致性的设计取舍。",
+      "prompt": "面试中的 60 秒自我介绍，怎样安排信息与项目重点？",
+      "explanation": "先用约十秒说明应聘方向、经验范围和主力技术；接着用二十秒交代一个代表项目的用户问题与个人职责，再用二十秒说明最熟悉的技术难点、选择依据和验证结果；最后用一句话给出可继续追问的主题。项目应与岗位要求相关，例如状态管理、性能、接口设计或可靠性。经验较少时可用实习、课程或独立项目，讲清自己实际实现和验证的部分。",
       "chainId": "intro",
       "stepIndex": 0,
-      "topicId": "9"
+      "topicId": "9",
+      "version": 2
     },
     {
       "id": "oral:intro:1",
@@ -19284,7 +19297,7 @@
     {
       "id": "oral:media-ime:0",
       "kind": "oral",
-      "prompt": "搜索框监听 input 做防抖，用户用拼音输入“快手”时已发出 kuai 的查询。如何修正？",
+      "prompt": "搜索框监听 input 做防抖，用户用拼音输入“天气”时已发出 tian 的查询。如何修正？",
       "explanation": "识别 compositionstart/compositionend 和事件的 isComposing，在组合期间维护输入显示但不触发最终查询。组合结束后读取输入框最终值走统一调度，兼容随后的 input 并去重；取消组合也需按实际最终值处理，不能假设 compositionend 一定新增字符。",
       "chainId": "media-ime",
       "stepIndex": 0,
@@ -19292,7 +19305,8 @@
         "MDN · Element keydown 与 IME",
         "https://developer.mozilla.org/en-US/docs/Web/API/Element/keydown_event"
       ],
-      "topicId": "26"
+      "topicId": "26",
+      "version": 2
     },
     {
       "id": "oral:media-ime:1",
@@ -19807,7 +19821,7 @@
     {
       "id": "oral:rdata-cache-timeline:0",
       "kind": "oral",
-      "prompt": "简历写了延迟双删。假定流程为删除缓存、更新数据库、延迟后再删：怎样构造第二次删除后仍回填旧值的执行顺序？",
+      "prompt": "使用延迟双删时，假定流程为删除缓存、更新数据库、延迟后再删：怎样构造第二次删除后仍回填旧值的执行顺序？",
       "explanation": "第一次删除后，读请求 R 从数据库读到旧值，但在回填前暂停；写请求提交新值，并完成延迟删除；随后 R 恢复，把手里的旧值放回空缓存。按这条时间线就能说明固定延迟并非一致性证明。",
       "chainId": "rdata-cache-timeline",
       "stepIndex": 0,
@@ -19815,7 +19829,8 @@
         "Microsoft · Cache-Aside 一致性边界",
         "https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside"
       ],
-      "topicId": "14"
+      "topicId": "14",
+      "version": 2
     },
     {
       "id": "oral:rdata-cache-timeline:1",
@@ -20547,7 +20562,7 @@
     {
       "id": "oral:integration-image-job:0",
       "kind": "oral",
-      "prompt": "简历提到多模态图像生成。模拟一个参考图加文字的生成页：用户刷新时上游仍在执行，前端只保存了 loading，怎样恢复？",
+      "prompt": "设计一个参考图加文字的图像生成页：用户刷新时上游仍在执行，前端只保存了 loading，怎样恢复？",
       "explanation": "应用服务先保存任务 ID、所属用户、参考图资产版本、提示词与模型参数版本，再把生成尝试与任务关联。浏览器按任务 ID 查询状态与结果。即使上游提供同步接口，应用也可封装后台任务；要明确这是自己的任务层，不预设供应商一定提供查询任务 API。",
       "chainId": "integration-image-job",
       "stepIndex": 0,
@@ -20555,7 +20570,8 @@
         "Google · Image generation 与多轮图像编辑",
         "https://ai.google.dev/gemini-api/docs/image-generation"
       ],
-      "topicId": "30"
+      "topicId": "30",
+      "version": 2
     },
     {
       "id": "oral:integration-image-job:1",
@@ -20599,7 +20615,7 @@
     {
       "id": "oral:integration-skill:0",
       "kind": "oral",
-      "prompt": "简历同时写了 Skill 模块设计、MCP 和 Claude Code。以“检查接口迁移”为例，这三者分别承担什么？",
+      "prompt": "在 AI 辅助开发中，Skill 模块、MCP 和编码助手分别承担什么？以“检查接口迁移”为例说明。",
       "explanation": "可以把检查接口迁移做成这样的示例结构：SKILL.md 说明“读取新旧契约→获取样例→运行比较脚本→输出字段差异和未验证项”；scripts/compare-contracts.js 负责确定性的类型、空值和错误码比较；fixtures/ 保存脱敏输入及期望。若接口文档只能通过内部系统读取，可另实现 MCP 服务暴露只读 get_contract 工具，规定参数 schema、身份和授权校验；Claude Code 作为宿主读取 Skill 并决定何时调用脚本或该工具。Skill 是流程和材料，MCP 是工具/资源的通信能力，宿主负责执行和权限管理。上述名称是设计示例，不能据此声称自己已部署了该服务。",
       "chainId": "integration-skill",
       "stepIndex": 0,
@@ -20607,7 +20623,8 @@
         "Claude Code · Skills 的结构与调用控制",
         "https://code.claude.com/docs/en/skills"
       ],
-      "topicId": "30"
+      "topicId": "30",
+      "version": 2
     },
     {
       "id": "oral:integration-skill:1",
@@ -20755,7 +20772,7 @@
     {
       "id": "oral:integration-sso:0",
       "kind": "oral",
-      "prompt": "简历写了 ERP 集成和 SSO。若面试用 OIDC 授权码流程作例子，BFF 应怎样从登录回调建立本地身份？",
+      "prompt": "以 OIDC 授权码流程为例，多系统集成中的 BFF 应怎样从登录回调建立本地身份？",
       "explanation": "在 OIDC 授权码流程下，我会先把回调与本次登录事务关联，在服务端兑换授权码，再校验 ID Token 的签名、发行方、受众、有效期及适用的 nonce。通过可信发行方和用户标识建立本地身份映射，再创建应用会话。文档权限在登录后按当前租户与资源规则查询，认证结果只解决“是谁”，资源访问还要经过业务授权。日志用关联号记录阶段与失败原因，避免输出令牌原文。",
       "chainId": "integration-sso",
       "stepIndex": 0,
@@ -20763,7 +20780,8 @@
         "OpenID Connect · ID Token 验证与身份声明",
         "https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation"
       ],
-      "topicId": "30"
+      "topicId": "30",
+      "version": 2
     },
     {
       "id": "oral:integration-sso:1",
@@ -20807,7 +20825,7 @@
     {
       "id": "oral:integration-fonts:0",
       "kind": "oral",
-      "prompt": "简历写了 kkFileView 离线环境 CJK 字体问题。浏览器预览中文变成方块，第一步怎样区分前端问题和转换问题？",
+      "prompt": "离线文档预览系统中，浏览器预览中文变成方块，第一步怎样区分前端问题和转换问题？",
       "explanation": "保留同一原文件，检查服务端转换产物及转换日志，再在独立阅读器打开产物。若产物已缺字，排查转换进程实际可见的字体、字符覆盖与字体替换；若产物正常，再查浏览器加载的版本、字体资源和渲染路径。不能只改页面 font-family。",
       "chainId": "integration-fonts",
       "stepIndex": 0,
@@ -20815,7 +20833,8 @@
         "LibreOffice · 字体替换与缺失字体",
         "https://help.libreoffice.org/latest/en-US/text/shared/optionen/01010700.html"
       ],
-      "topicId": "30"
+      "topicId": "30",
+      "version": 2
     },
     {
       "id": "oral:integration-fonts:1",
@@ -21891,8 +21910,8 @@
       "id": "language",
       "section": "技能与工程基础",
       "title": "JavaScript、TypeScript 与浏览器原理",
-      "basis": "第 1 页：JavaScript ES6+、TypeScript。",
-      "before": "已有原型、事件循环、Promise、泛型、类型收窄与浏览器专项。",
+      "basis": "JavaScript ES6+、TypeScript、事件循环、原型与类型边界。",
+      "before": "能从一段代码说明执行顺序、数据转换和类型约束，并用边界输入验证结论。",
       "existing": [
         "loop",
         "prototype",
@@ -21908,8 +21927,8 @@
       "id": "vue",
       "section": "技能与工程基础",
       "title": "Vue 3、Pinia、Vue Router",
-      "basis": "第 1 页：Vue3、Pinia、Vue Router。",
-      "before": "已有响应式、异步 watch、缓存组件、Store 解构和路由复用追问。",
+      "basis": "Vue 3 响应式、组件通信、Pinia 状态与 Vue Router。",
+      "before": "围绕状态归属、异步更新、缓存组件与路由复用解释实现和排错路径。",
       "existing": [
         "vue",
         "frame-watch",
@@ -21924,8 +21943,8 @@
       "id": "react-redux",
       "section": "技能与工程基础",
       "title": "React、Redux、React Router 与组件库",
-      "basis": "第 1、2、3 页：React、Redux、React Router、Ant Design、TDesign。",
-      "before": "React 渲染与组件原理已有追问；Redux 实体归一化和 selector 订阅缺少专项。",
+      "basis": "React 渲染、Hooks、Redux 状态、路由与组件库集成。",
+      "before": "说明渲染与订阅边界、实体归一化和 selector 稳定性，结合组件封装讨论复用取舍。",
       "existing": [
         "react",
         "keys",
@@ -21942,8 +21961,8 @@
       "id": "node-rpc",
       "section": "技能与工程基础",
       "title": "Node、Express、REST、分层与 RPC",
-      "basis": "第 1、2 页：Controller / AO / Util / Middleware，Svrkit RPC，protobuf / Long / Buffer。",
-      "before": "已有迁移兼容、长整数、下游聚合、错误码适配和 Node 运行时追问。",
+      "basis": "Node.js、HTTP/REST、服务分层、RPC 与数据契约。",
+      "before": "沿一条请求说明鉴权、参数适配、业务调用和错误传播，验证长整数、空值与二进制边界。",
       "existing": [
         "parity",
         "long",
@@ -21959,8 +21978,8 @@
       "id": "mysql",
       "section": "技能与工程基础",
       "title": "MySQL：查询、索引、事务与并发",
-      "basis": "第 1 页：MySQL、数据建模。",
-      "before": "缺少执行计划、复合索引、事务隔离和死锁恢复的专项追问。",
+      "basis": "MySQL 数据建模、查询计划、索引、事务与并发控制。",
+      "before": "从代表性查询分析索引选择与执行计划，并推演事务冲突、死锁和重试。",
       "existing": [],
       "added": [
         "rdata-sql-index",
@@ -21972,8 +21991,8 @@
       "id": "mongo",
       "section": "技能与工程基础",
       "title": "MongoDB：目录模型与原子更新",
-      "basis": "第 1、2 页：MongoDB 与文档平台。",
-      "before": "缺少嵌入/引用、无界数组和单文档原子性专项。本轮围绕文件模型补题；复杂聚合管道需按实际使用范围另准备。",
+      "basis": "MongoDB 文档模型、嵌入与引用、索引和原子更新。",
+      "before": "比较文档关系的建模方式，说明无界数组、分页与跨文档一致性的取舍。",
       "existing": [
         "pagination"
       ],
@@ -21986,8 +22005,8 @@
       "id": "redis",
       "section": "技能与工程基础",
       "title": "Redis、分布式锁、延迟双删与进度持久化",
-      "basis": "第 1、2 页：缓存策略、分布式锁、延迟双删、上传进度持久化。",
-      "before": "锁过期、缓存击穿已有深入题；延迟双删只出现过简短追问，缺少可手推的竞态时间线。",
+      "basis": "Redis 缓存、锁、失效策略与任务进度保存。",
+      "before": "用并发时间线解释缓存回填、锁过期与重复执行，给出故障恢复和校验方式。",
       "existing": [
         "merge",
         "revoke",
@@ -22004,8 +22023,8 @@
       "id": "vite-config",
       "section": "技能与工程基础",
       "title": "Vite、构建产物与环境变量",
-      "basis": "第 1 页：Vite、工程化、环境变量管理。",
-      "before": "已有拆包和副作用追问；构建期变量、容器运行期配置和密钥边界缺少专项。",
+      "basis": "Vite 构建、拆包、环境变量与运行期配置。",
+      "before": "区分构建期和运行期配置，说明产物可追溯性、配置暴露范围与不同环境的交付方式。",
       "existing": [
         "build",
         "platform-side-effects"
@@ -22019,8 +22038,8 @@
       "id": "deploy",
       "section": "技能与工程基础",
       "title": "Docker、Linux、GitLab CI/CD",
-      "basis": "第 1、3 页：容器化流水线、Linux、自动化构建、灰度发布。",
-      "before": "已有流水线和回滚验收；Linux 的磁盘、inode、文件句柄及运行身份故障缺少专项。",
+      "basis": "Docker、Linux、CI/CD、灰度发布与回滚。",
+      "before": "串起构建、测试、发布、验证和恢复，并定位磁盘、文件句柄及进程资源问题。",
       "existing": [
         "pipeline",
         "rollout",
@@ -22036,8 +22055,8 @@
       "id": "proxy-process",
       "section": "技能与工程基础",
       "title": "Nginx、PM2 与多实例交付",
-      "basis": "第 1 页：Nginx、PM2、服务端独立交付。",
-      "before": "原题以概念为主，缺少 URI 映射、超时语义、跨进程会话与任务状态的场景。",
+      "basis": "反向代理、路径映射、进程管理与多实例状态。",
+      "before": "结合请求路径、超时、会话和任务状态，说明扩容后的共享边界和验证用例。",
       "existing": [
         "net-stream-proxy",
         "runtime-shutdown"
@@ -22051,9 +22070,9 @@
     {
       "id": "testing",
       "section": "技能与工程基础",
-      "title": "Jest、Cypress、Part-UAT 与异常链路",
-      "basis": "第 1、2 页：Jest、Cypress E2E、Part-UAT；造数、处罚、分账、校验、清理。",
-      "before": "已有测试覆盖口径、竞态和契约；Jest 与 Cypress 的执行模型、命令重试和会话隔离缺少专项。",
+      "title": "单元测试、端到端测试与异常链路",
+      "basis": "单元测试、端到端测试、契约测试和异常链路验证。",
+      "before": "设计独立数据、有效业务断言和清理流程，说明命令重试、会话隔离与失败证据。",
       "existing": [
         "coverage",
         "quality-race-test",
@@ -22062,14 +22081,14 @@
       "added": [
         "integration-cypress"
       ],
-      "evidence": "准备一条自己写过的异常用例，讲清数据前置、独立断言、失败证据和清理。内部框架 API 以真实实现为准。"
+      "evidence": "准备一条异常场景用例，讲清数据前置、独立断言、等待条件、失败证据和清理；用熟悉的测试工具说明实现。"
     },
     {
       "id": "ai-core",
       "section": "技能与工程基础",
       "title": "LLM、Few-shot、SSE、Tool Use 与上下文",
-      "basis": "第 1 页：LLM API、Prompt Engineering、Few-shot、Function Calling、SSE、多轮上下文。",
-      "before": "已有流解析、工具执行、提示词评测、上下文预算、结构化输出和配额追问。",
+      "basis": "LLM 接口、Prompt、Few-shot、SSE、工具调用与上下文预算。",
+      "before": "沿输入、模型调用、增量解析和结果验证分析中断、错误、用量与效果评测。",
       "existing": [
         "stream",
         "tools",
@@ -22085,8 +22104,8 @@
       "id": "ai-image",
       "section": "技能与工程基础",
       "title": "多模态图像生成",
-      "basis": "第 1 页：多模态图像生成。",
-      "before": "缺少参考图版本、生成任务恢复、重复生成和产物交付的专门追问。",
+      "basis": "多模态输入、图像生成任务、恢复与产物交付。",
+      "before": "说明参考图版本、任务状态、重复提交、失败恢复和生成产物的保存方式。",
       "existing": [],
       "added": [
         "integration-image-job"
@@ -22096,9 +22115,9 @@
     {
       "id": "ai-skill",
       "section": "技能与工程基础",
-      "title": "MCP、Skill 模块与 Claude Code",
-      "basis": "第 1 页：MCP 协议、Skill 模块设计、Claude Code 工程化实践。",
-      "before": "MCP 工具执行已有题；Skill 内容组织、调用控制和工程证据缺少专项。",
+      "title": "MCP、任务模块与 AI 编码助手",
+      "basis": "MCP、可复用任务模块与 AI 编码助手协作。",
+      "before": "区分工具接口、任务流程和执行环境，结合输入输出与失败案例说明可复用边界。",
       "existing": [
         "tools",
         "system-agent-resume",
@@ -22113,8 +22132,8 @@
       "id": "cross-platform",
       "section": "技能与工程基础",
       "title": "微信小程序、uni-app 与联合发布",
-      "basis": "第 1、2 页：跨端开发、分包建设、路由改造、独立开发与主包联合发布。",
-      "before": "分包模式、外部直达、发布入口已有4问；uni-app 的端差异和跨层渲染通信缺少专项。",
+      "basis": "小程序、uni-app、分包、路由与跨端发布。",
+      "before": "比较不同端的运行能力与生命周期，验证外部直达、主包依赖和联合发布兼容性。",
       "existing": [
         "subpackage",
         "mobile"
@@ -22127,23 +22146,23 @@
     {
       "id": "python",
       "section": "技能与工程基础",
-      "title": "Python 采集与 SaaS 交付经历",
-      "basis": "第 1 页：分布式爬虫系统、数据处理、SaaS 部署交付。",
-      "before": "已有检查点、去重、异常记录与岗位经历表述；Python 并发、取消和资源关闭深度不足。",
+      "title": "Python 数据处理与服务交付",
+      "basis": "Python 异步任务、数据处理、采集与服务交付。",
+      "before": "围绕并发、取消、资源释放和检查点讨论实现，再说明可迁移到前端的工程能力。",
       "existing": [
         "python"
       ],
       "added": [
         "integration-python-async"
       ],
-      "evidence": "讲清当年使用的库、自己负责的工作和排障案例，现代改进方案与历史实现分别说明。"
+      "evidence": "选择一个数据处理或服务交付案例，说明任务调度、失败恢复和资源关闭；将实际实现与可行改进分别讲清。"
     },
     {
       "id": "payment-flow",
       "section": "项目设计与具体实现",
       "title": "分账、资金管控、审批与防误操作",
-      "basis": "第 1、2 页：分账、平台收付通、资金管控，高风险操作审批和差异化确认。",
-      "before": "已有分账状态、未知结果、商户授权、冻结查询、审批快照和重复回调的连续追问。",
+      "basis": "支付业务的角色、状态机、授权、审批和异常恢复。",
+      "before": "以明确的模拟业务规则推演重复回调、未知结果、高风险确认和资金执行边界。",
       "existing": [
         "split",
         "unknown",
@@ -22159,8 +22178,8 @@
       "id": "payment-form",
       "section": "项目设计与具体实现",
       "title": "后台公共能力、跨字段校验与 FormData",
-      "basis": "第 2 页：pages/models/services，公共权限/审批/错误码能力，批量输入、防抖查询、FormData。",
-      "before": "已有防抖、错误码和复用模式；跨字段联动的失效规则及 multipart 序列化缺少专门追问。",
+      "basis": "后台表单、公共能力复用、跨字段校验与 multipart 参数。",
+      "before": "分析字段依赖和失效规则，说明异步查询、附件、批量输入与服务端验证契约。",
       "existing": [
         "requests",
         "debounce",
@@ -22176,8 +22195,8 @@
       "id": "upload-files",
       "section": "项目设计与具体实现",
       "title": "大文件上传、目录懒加载、拖拽和虚拟列表",
-      "basis": "第 2 页：Hash 秒传、动态并发、断点续传、目录懒加载、虚拟滚动、跨目录拖拽。",
-      "before": "已有上传恢复、并发、锁过期、成功率、虚拟列表与移动判环的深入追问和手写用例。",
+      "basis": "大文件上传、断点续传、目录加载、拖拽与虚拟列表。",
+      "before": "从数据结构、并发限制和异常恢复推导实现，并设计性能和权限的验证用例。",
       "existing": [
         "resume",
         "throughput",
@@ -22193,8 +22212,8 @@
       "id": "file-lifecycle",
       "section": "项目设计与具体实现",
       "title": "回收站、分享链接与全局搜索",
-      "basis": "第 2 页：文件/文件夹移动、分享、回收站、链接分享与全局搜索。",
-      "before": "原有权限与链接签名题不能覆盖删除恢复、同名冲突、旧搜索索引与分页计数。",
+      "basis": "文件删除恢复、回收站、分享链接与检索一致性。",
+      "before": "沿文件生命周期讨论软删除、同名冲突、权限恢复、索引更新与分页结果。",
       "existing": [
         "preview",
         "sec-tenant",
@@ -22210,8 +22229,8 @@
       "id": "file-permissions",
       "section": "项目设计与具体实现",
       "title": "用户/部门/角色权限、继承覆盖与 PermissionGuard",
-      "basis": "第 2 页：三级权限、多角色并集、目录继承、菜单/模块/按钮渲染与数据隔离。",
-      "before": "已有规则冲突、撤权、服务端授权、导出范围等追问；本轮补缓存失效竞态。",
+      "basis": "用户、部门与角色权限，目录继承和服务端授权。",
+      "before": "手推多角色、继承、显式拒绝和撤权场景，解释缓存失效与数据隔离。",
       "existing": [
         "permission",
         "revoke",
@@ -22226,8 +22245,8 @@
       "id": "preview-fonts",
       "section": "项目设计与具体实现",
       "title": "kkFileView、HMAC 签名、离线字体与缓存",
-      "basis": "第 2 页：80+ 格式预览、CJK 字体、HMAC-SHA256 时效签名、异步队列与缓存。",
-      "before": "已有签名转发风险、授权、产物缓存和耗时口径；离线转换与字体环境排障缺少专项。",
+      "basis": "文档预览、签名链接、转换队列、离线字体与缓存。",
+      "before": "区分浏览器显示和服务端转换故障，验证字体环境、产物授权、缓存命中与耗时口径。",
       "existing": [
         "preview",
         "system-cache-hot"
@@ -22241,8 +22260,8 @@
       "id": "editor",
       "section": "项目设计与具体实现",
       "title": "wangEditor 编辑、回显与安全",
-      "basis": "第 2 页：wangEditor 内容编辑与回显。",
-      "before": "富文本安全已有完整场景；编辑器实例、异步回显、路由切换与销毁缺少专项。",
+      "basis": "富文本编辑、上传适配、异步回显和内容安全。",
+      "before": "说明编辑器实例与路由生命周期，处理未保存修改、过期回显和资源销毁。",
       "existing": [
         "sec-richtext",
         "memory"
@@ -22256,8 +22275,8 @@
       "id": "sso-bff",
       "section": "项目设计与具体实现",
       "title": "ERP、SSO、BFF 与 Monorepo",
-      "basis": "第 2、3 页：ERP/SSO/存储/预览聚合，统一鉴权，共享 TypeScript 类型。",
-      "before": "已有聚合、契约与运行时验证；SSO 跨系统身份映射和退出行为缺少专项。",
+      "basis": "多系统集成、SSO、BFF 与共享类型和组件包。",
+      "before": "画出身份、会话、授权和接口聚合链路，说明共享包与独立发布的边界。",
       "existing": [
         "aggregate",
         "contract",
@@ -22272,8 +22291,8 @@
       "id": "chart",
       "section": "项目设计与具体实现",
       "title": "ECharts 配置持久化、回显、编辑与联动",
-      "basis": "第 3 页：多维度、多度量、样式、筛选、持久化回显，驾驶舱/报表复用。",
-      "before": "配置版本化、失效字段和系列更新已有4问；事件联动回环和共享状态边界仍需深入。",
+      "basis": "图表领域配置、持久化回显、筛选与事件联动。",
+      "before": "比较领域配置和图表 option，解释版本兼容、联动回环、来源标记与复用。",
       "existing": [
         "chart",
         "events"
@@ -22286,9 +22305,9 @@
     {
       "id": "realtime-video",
       "section": "项目设计与具体实现",
-      "title": "实时消息、video.js 与萤石云监控",
-      "basis": "第 3 页：WebSocket 重连、心跳、节流合并、离线补偿，教学视频与监控集成。",
-      "before": "实时消息与通用视频播放已有追问；播放器 SDK 的资源和凭据生命周期缺少专门追问。",
+      "title": "实时通信与播放器 SDK 集成",
+      "basis": "实时消息、播放器 SDK、鉴权与媒体资源生命周期。",
+      "before": "围绕断线重放、游标去重、凭据续期和实例销毁分析实时页面的可靠性。",
       "existing": [
         "socket",
         "live-comments",
@@ -22302,10 +22321,10 @@
     },
     {
       "id": "payment-specific",
-      "section": "业务事实与成果证据",
-      "title": "退款有效期、资金出境与跨境开通的具体职责",
-      "basis": "第 1、2 页：退款有效期、资金出境、商家助手跨境付款开通分包。",
-      "before": "审批、状态机与分包已有通用练习；简历未说明这几块的具体字段、业务规则和个人负责接口，无法核对项目专属追问。",
+      "section": "项目复盘与表达",
+      "title": "支付业务规则、状态与高风险操作",
+      "basis": "支付状态、退款、时效校验和高风险业务操作。",
+      "before": "选定一种模拟业务，明确角色、规则、执行方、失败状态和审计，再验证前端与服务端职责。",
       "existing": [
         "approval",
         "unknown",
@@ -22314,14 +22333,14 @@
       ],
       "added": [],
       "verify": true,
-      "evidence": "每块准备一个真实页面或操作：输入、执行方、状态变化、失败码、审批与审计、自己的负责范围。具体支付规则按当时产品文档核对。"
+      "evidence": "选择支付、退款或审批场景，列出输入、执行方、状态变化、失败码和审计；具体业务规则以题设或采用的产品文档为准。"
     },
     {
       "id": "internal-framework",
-      "section": "业务事实与成果证据",
-      "title": "XDC、Kite、XContract、XPage、Svrkit、Part-UAT",
-      "basis": "第 1、2 页：内部平台与工具栈。",
-      "before": "已有分层、RPC、契约、迁移和测试方法追问；内部工具具体 API 与组织内职责不能从公开资料推断。",
+      "section": "项目复盘与表达",
+      "title": "团队框架、RPC 与工程协作",
+      "basis": "团队框架、RPC、契约工具、配置平台和测试设施。",
+      "before": "说明各类工具解决的问题、调用链和扩展边界，用一个可复现请求解释协作方式。",
       "existing": [
         "parity",
         "long",
@@ -22331,14 +22350,14 @@
       ],
       "added": [],
       "verify": true,
-      "evidence": "逐个说明工具解决什么问题、你调用或配置哪部分、一个请求如何经过这些工具。只展示允许分享的脱敏信息。"
+      "evidence": "选择熟悉的团队工具，说明解决的问题、自己使用或扩展的部分，以及一个请求如何经过这些工具。"
     },
     {
       "id": "metrics",
-      "section": "业务事实与成果证据",
-      "title": "70%→99%、90%+、15 分钟、零事故与毫秒级",
-      "basis": "第 2、3 页：上传成功率、异常覆盖率、发布时长、迁移结果、预览耗时。",
-      "before": "这些数字已有针对性追问；题目能训练解释方法，原始统计与观察记录仍需要你提供。",
+      "section": "项目复盘与表达",
+      "title": "性能、质量与交付指标",
+      "basis": "性能、可靠性、测试覆盖与交付效率的指标定义。",
+      "before": "给出分子分母、样本、时间窗、环境与前后对照，区分结果变化、样本变化和改动贡献。",
       "existing": [
         "rate",
         "coverage",
@@ -22352,10 +22371,10 @@
     },
     {
       "id": "ownership",
-      "section": "业务事实与成果证据",
-      "title": "19 个接口、9000+ 行、10+ 后台、日活与个人贡献",
-      "basis": "第 1–3 页：主导/参与迁移、服务 10000+ 日活、15+ 模块、10+ 公共组件。",
-      "before": "已有项目叙述、技术取舍和迁移证据题；项目总规模与个人交付范围需要保持一致。",
+      "section": "项目复盘与表达",
+      "title": "个人职责、项目规模与协作贡献",
+      "basis": "项目职责、交付范围、协作分工和技术决策。",
+      "before": "将团队规模与个人贡献分开，用设计、代码、测试或发布产物说明一个完整交付过程。",
       "existing": [
         "intro",
         "star",
@@ -22364,7 +22383,7 @@
       ],
       "added": [],
       "verify": true,
-      "evidence": "列出亲自负责、共同完成与维护接手的部分。准备一个完整交付闭环；真实日活与模块数量以可核实记录说明。"
+      "evidence": "列出独立负责、协作完成与接手维护的部分，用一个交付闭环说明贡献；规模和结果采用能解释来源的数据。"
     }
   ]
 }

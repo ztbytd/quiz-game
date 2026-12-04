@@ -44,6 +44,7 @@ try {
     "scripts/verify-practice.cjs",
     "scripts/verify-quality.cjs",
     "scripts/verify-ui-regressions.cjs",
+    "scripts/verify-generic-preparation.cjs",
     "scripts/verify-auth.cjs",
     "scripts/verify-ime.cjs",
     "scripts/verify-composer.cjs",

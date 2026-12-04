@@ -1,0 +1,1035 @@
+{
+  "id": "2026.12.04-general.1",
+  "bankVersion": "2026.12.04-general.1",
+  "patches": [
+    {
+      "entity": "coverage",
+      "id": "language",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1 页：JavaScript ES6+、TypeScript。",
+      "after": "JavaScript ES6+、TypeScript、事件循环、原型与类型边界。"
+    },
+    {
+      "entity": "coverage",
+      "id": "language",
+      "path": [
+        "before"
+      ],
+      "before": "已有原型、事件循环、Promise、泛型、类型收窄与浏览器专项。",
+      "after": "能从一段代码说明执行顺序、数据转换和类型约束，并用边界输入验证结论。"
+    },
+    {
+      "entity": "coverage",
+      "id": "vue",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1 页：Vue3、Pinia、Vue Router。",
+      "after": "Vue 3 响应式、组件通信、Pinia 状态与 Vue Router。"
+    },
+    {
+      "entity": "coverage",
+      "id": "vue",
+      "path": [
+        "before"
+      ],
+      "before": "已有响应式、异步 watch、缓存组件、Store 解构和路由复用追问。",
+      "after": "围绕状态归属、异步更新、缓存组件与路由复用解释实现和排错路径。"
+    },
+    {
+      "entity": "coverage",
+      "id": "react-redux",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1、2、3 页：React、Redux、React Router、Ant Design、TDesign。",
+      "after": "React 渲染、Hooks、Redux 状态、路由与组件库集成。"
+    },
+    {
+      "entity": "coverage",
+      "id": "react-redux",
+      "path": [
+        "before"
+      ],
+      "before": "React 渲染与组件原理已有追问；Redux 实体归一化和 selector 订阅缺少专项。",
+      "after": "说明渲染与订阅边界、实体归一化和 selector 稳定性，结合组件封装讨论复用取舍。"
+    },
+    {
+      "entity": "coverage",
+      "id": "node-rpc",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1、2 页：Controller / AO / Util / Middleware，Svrkit RPC，protobuf / Long / Buffer。",
+      "after": "Node.js、HTTP/REST、服务分层、RPC 与数据契约。"
+    },
+    {
+      "entity": "coverage",
+      "id": "node-rpc",
+      "path": [
+        "before"
+      ],
+      "before": "已有迁移兼容、长整数、下游聚合、错误码适配和 Node 运行时追问。",
+      "after": "沿一条请求说明鉴权、参数适配、业务调用和错误传播，验证长整数、空值与二进制边界。"
+    },
+    {
+      "entity": "coverage",
+      "id": "mysql",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1 页：MySQL、数据建模。",
+      "after": "MySQL 数据建模、查询计划、索引、事务与并发控制。"
+    },
+    {
+      "entity": "coverage",
+      "id": "mysql",
+      "path": [
+        "before"
+      ],
+      "before": "缺少执行计划、复合索引、事务隔离和死锁恢复的专项追问。",
+      "after": "从代表性查询分析索引选择与执行计划，并推演事务冲突、死锁和重试。"
+    },
+    {
+      "entity": "coverage",
+      "id": "mongo",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1、2 页：MongoDB 与文档平台。",
+      "after": "MongoDB 文档模型、嵌入与引用、索引和原子更新。"
+    },
+    {
+      "entity": "coverage",
+      "id": "mongo",
+      "path": [
+        "before"
+      ],
+      "before": "缺少嵌入/引用、无界数组和单文档原子性专项。本轮围绕文件模型补题；复杂聚合管道需按实际使用范围另准备。",
+      "after": "比较文档关系的建模方式，说明无界数组、分页与跨文档一致性的取舍。"
+    },
+    {
+      "entity": "coverage",
+      "id": "redis",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1、2 页：缓存策略、分布式锁、延迟双删、上传进度持久化。",
+      "after": "Redis 缓存、锁、失效策略与任务进度保存。"
+    },
+    {
+      "entity": "coverage",
+      "id": "redis",
+      "path": [
+        "before"
+      ],
+      "before": "锁过期、缓存击穿已有深入题；延迟双删只出现过简短追问，缺少可手推的竞态时间线。",
+      "after": "用并发时间线解释缓存回填、锁过期与重复执行，给出故障恢复和校验方式。"
+    },
+    {
+      "entity": "coverage",
+      "id": "vite-config",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1 页：Vite、工程化、环境变量管理。",
+      "after": "Vite 构建、拆包、环境变量与运行期配置。"
+    },
+    {
+      "entity": "coverage",
+      "id": "vite-config",
+      "path": [
+        "before"
+      ],
+      "before": "已有拆包和副作用追问；构建期变量、容器运行期配置和密钥边界缺少专项。",
+      "after": "区分构建期和运行期配置，说明产物可追溯性、配置暴露范围与不同环境的交付方式。"
+    },
+    {
+      "entity": "coverage",
+      "id": "deploy",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1、3 页：容器化流水线、Linux、自动化构建、灰度发布。",
+      "after": "Docker、Linux、CI/CD、灰度发布与回滚。"
+    },
+    {
+      "entity": "coverage",
+      "id": "deploy",
+      "path": [
+        "before"
+      ],
+      "before": "已有流水线和回滚验收；Linux 的磁盘、inode、文件句柄及运行身份故障缺少专项。",
+      "after": "串起构建、测试、发布、验证和恢复，并定位磁盘、文件句柄及进程资源问题。"
+    },
+    {
+      "entity": "coverage",
+      "id": "proxy-process",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1 页：Nginx、PM2、服务端独立交付。",
+      "after": "反向代理、路径映射、进程管理与多实例状态。"
+    },
+    {
+      "entity": "coverage",
+      "id": "proxy-process",
+      "path": [
+        "before"
+      ],
+      "before": "原题以概念为主，缺少 URI 映射、超时语义、跨进程会话与任务状态的场景。",
+      "after": "结合请求路径、超时、会话和任务状态，说明扩容后的共享边界和验证用例。"
+    },
+    {
+      "entity": "coverage",
+      "id": "testing",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1、2 页：Jest、Cypress E2E、Part-UAT；造数、处罚、分账、校验、清理。",
+      "after": "单元测试、端到端测试、契约测试和异常链路验证。"
+    },
+    {
+      "entity": "coverage",
+      "id": "testing",
+      "path": [
+        "before"
+      ],
+      "before": "已有测试覆盖口径、竞态和契约；Jest 与 Cypress 的执行模型、命令重试和会话隔离缺少专项。",
+      "after": "设计独立数据、有效业务断言和清理流程，说明命令重试、会话隔离与失败证据。"
+    },
+    {
+      "entity": "coverage",
+      "id": "ai-core",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1 页：LLM API、Prompt Engineering、Few-shot、Function Calling、SSE、多轮上下文。",
+      "after": "LLM 接口、Prompt、Few-shot、SSE、工具调用与上下文预算。"
+    },
+    {
+      "entity": "coverage",
+      "id": "ai-core",
+      "path": [
+        "before"
+      ],
+      "before": "已有流解析、工具执行、提示词评测、上下文预算、结构化输出和配额追问。",
+      "after": "沿输入、模型调用、增量解析和结果验证分析中断、错误、用量与效果评测。"
+    },
+    {
+      "entity": "coverage",
+      "id": "ai-image",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1 页：多模态图像生成。",
+      "after": "多模态输入、图像生成任务、恢复与产物交付。"
+    },
+    {
+      "entity": "coverage",
+      "id": "ai-image",
+      "path": [
+        "before"
+      ],
+      "before": "缺少参考图版本、生成任务恢复、重复生成和产物交付的专门追问。",
+      "after": "说明参考图版本、任务状态、重复提交、失败恢复和生成产物的保存方式。"
+    },
+    {
+      "entity": "coverage",
+      "id": "ai-skill",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1 页：MCP 协议、Skill 模块设计、Claude Code 工程化实践。",
+      "after": "MCP、可复用任务模块与 AI 编码助手协作。"
+    },
+    {
+      "entity": "coverage",
+      "id": "ai-skill",
+      "path": [
+        "before"
+      ],
+      "before": "MCP 工具执行已有题；Skill 内容组织、调用控制和工程证据缺少专项。",
+      "after": "区分工具接口、任务流程和执行环境，结合输入输出与失败案例说明可复用边界。"
+    },
+    {
+      "entity": "coverage",
+      "id": "cross-platform",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1、2 页：跨端开发、分包建设、路由改造、独立开发与主包联合发布。",
+      "after": "小程序、uni-app、分包、路由与跨端发布。"
+    },
+    {
+      "entity": "coverage",
+      "id": "cross-platform",
+      "path": [
+        "before"
+      ],
+      "before": "分包模式、外部直达、发布入口已有4问；uni-app 的端差异和跨层渲染通信缺少专项。",
+      "after": "比较不同端的运行能力与生命周期，验证外部直达、主包依赖和联合发布兼容性。"
+    },
+    {
+      "entity": "coverage",
+      "id": "python",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1 页：分布式爬虫系统、数据处理、SaaS 部署交付。",
+      "after": "Python 异步任务、数据处理、采集与服务交付。"
+    },
+    {
+      "entity": "coverage",
+      "id": "python",
+      "path": [
+        "before"
+      ],
+      "before": "已有检查点、去重、异常记录与岗位经历表述；Python 并发、取消和资源关闭深度不足。",
+      "after": "围绕并发、取消、资源释放和检查点讨论实现，再说明可迁移到前端的工程能力。"
+    },
+    {
+      "entity": "coverage",
+      "id": "payment-flow",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1、2 页：分账、平台收付通、资金管控，高风险操作审批和差异化确认。",
+      "after": "支付业务的角色、状态机、授权、审批和异常恢复。"
+    },
+    {
+      "entity": "coverage",
+      "id": "payment-flow",
+      "path": [
+        "before"
+      ],
+      "before": "已有分账状态、未知结果、商户授权、冻结查询、审批快照和重复回调的连续追问。",
+      "after": "以明确的模拟业务规则推演重复回调、未知结果、高风险确认和资金执行边界。"
+    },
+    {
+      "entity": "coverage",
+      "id": "payment-form",
+      "path": [
+        "basis"
+      ],
+      "before": "第 2 页：pages/models/services，公共权限/审批/错误码能力，批量输入、防抖查询、FormData。",
+      "after": "后台表单、公共能力复用、跨字段校验与 multipart 参数。"
+    },
+    {
+      "entity": "coverage",
+      "id": "payment-form",
+      "path": [
+        "before"
+      ],
+      "before": "已有防抖、错误码和复用模式；跨字段联动的失效规则及 multipart 序列化缺少专门追问。",
+      "after": "分析字段依赖和失效规则，说明异步查询、附件、批量输入与服务端验证契约。"
+    },
+    {
+      "entity": "coverage",
+      "id": "upload-files",
+      "path": [
+        "basis"
+      ],
+      "before": "第 2 页：Hash 秒传、动态并发、断点续传、目录懒加载、虚拟滚动、跨目录拖拽。",
+      "after": "大文件上传、断点续传、目录加载、拖拽与虚拟列表。"
+    },
+    {
+      "entity": "coverage",
+      "id": "upload-files",
+      "path": [
+        "before"
+      ],
+      "before": "已有上传恢复、并发、锁过期、成功率、虚拟列表与移动判环的深入追问和手写用例。",
+      "after": "从数据结构、并发限制和异常恢复推导实现，并设计性能和权限的验证用例。"
+    },
+    {
+      "entity": "coverage",
+      "id": "file-lifecycle",
+      "path": [
+        "basis"
+      ],
+      "before": "第 2 页：文件/文件夹移动、分享、回收站、链接分享与全局搜索。",
+      "after": "文件删除恢复、回收站、分享链接与检索一致性。"
+    },
+    {
+      "entity": "coverage",
+      "id": "file-lifecycle",
+      "path": [
+        "before"
+      ],
+      "before": "原有权限与链接签名题不能覆盖删除恢复、同名冲突、旧搜索索引与分页计数。",
+      "after": "沿文件生命周期讨论软删除、同名冲突、权限恢复、索引更新与分页结果。"
+    },
+    {
+      "entity": "coverage",
+      "id": "file-permissions",
+      "path": [
+        "basis"
+      ],
+      "before": "第 2 页：三级权限、多角色并集、目录继承、菜单/模块/按钮渲染与数据隔离。",
+      "after": "用户、部门与角色权限，目录继承和服务端授权。"
+    },
+    {
+      "entity": "coverage",
+      "id": "file-permissions",
+      "path": [
+        "before"
+      ],
+      "before": "已有规则冲突、撤权、服务端授权、导出范围等追问；本轮补缓存失效竞态。",
+      "after": "手推多角色、继承、显式拒绝和撤权场景，解释缓存失效与数据隔离。"
+    },
+    {
+      "entity": "coverage",
+      "id": "preview-fonts",
+      "path": [
+        "basis"
+      ],
+      "before": "第 2 页：80+ 格式预览、CJK 字体、HMAC-SHA256 时效签名、异步队列与缓存。",
+      "after": "文档预览、签名链接、转换队列、离线字体与缓存。"
+    },
+    {
+      "entity": "coverage",
+      "id": "preview-fonts",
+      "path": [
+        "before"
+      ],
+      "before": "已有签名转发风险、授权、产物缓存和耗时口径；离线转换与字体环境排障缺少专项。",
+      "after": "区分浏览器显示和服务端转换故障，验证字体环境、产物授权、缓存命中与耗时口径。"
+    },
+    {
+      "entity": "coverage",
+      "id": "editor",
+      "path": [
+        "basis"
+      ],
+      "before": "第 2 页：wangEditor 内容编辑与回显。",
+      "after": "富文本编辑、上传适配、异步回显和内容安全。"
+    },
+    {
+      "entity": "coverage",
+      "id": "editor",
+      "path": [
+        "before"
+      ],
+      "before": "富文本安全已有完整场景；编辑器实例、异步回显、路由切换与销毁缺少专项。",
+      "after": "说明编辑器实例与路由生命周期，处理未保存修改、过期回显和资源销毁。"
+    },
+    {
+      "entity": "coverage",
+      "id": "sso-bff",
+      "path": [
+        "basis"
+      ],
+      "before": "第 2、3 页：ERP/SSO/存储/预览聚合，统一鉴权，共享 TypeScript 类型。",
+      "after": "多系统集成、SSO、BFF 与共享类型和组件包。"
+    },
+    {
+      "entity": "coverage",
+      "id": "sso-bff",
+      "path": [
+        "before"
+      ],
+      "before": "已有聚合、契约与运行时验证；SSO 跨系统身份映射和退出行为缺少专项。",
+      "after": "画出身份、会话、授权和接口聚合链路，说明共享包与独立发布的边界。"
+    },
+    {
+      "entity": "coverage",
+      "id": "chart",
+      "path": [
+        "basis"
+      ],
+      "before": "第 3 页：多维度、多度量、样式、筛选、持久化回显，驾驶舱/报表复用。",
+      "after": "图表领域配置、持久化回显、筛选与事件联动。"
+    },
+    {
+      "entity": "coverage",
+      "id": "chart",
+      "path": [
+        "before"
+      ],
+      "before": "配置版本化、失效字段和系列更新已有4问；事件联动回环和共享状态边界仍需深入。",
+      "after": "比较领域配置和图表 option，解释版本兼容、联动回环、来源标记与复用。"
+    },
+    {
+      "entity": "coverage",
+      "id": "realtime-video",
+      "path": [
+        "basis"
+      ],
+      "before": "第 3 页：WebSocket 重连、心跳、节流合并、离线补偿，教学视频与监控集成。",
+      "after": "实时消息、播放器 SDK、鉴权与媒体资源生命周期。"
+    },
+    {
+      "entity": "coverage",
+      "id": "realtime-video",
+      "path": [
+        "before"
+      ],
+      "before": "实时消息与通用视频播放已有追问；播放器 SDK 的资源和凭据生命周期缺少专门追问。",
+      "after": "围绕断线重放、游标去重、凭据续期和实例销毁分析实时页面的可靠性。"
+    },
+    {
+      "entity": "coverage",
+      "id": "payment-specific",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1、2 页：退款有效期、资金出境、商家助手跨境付款开通分包。",
+      "after": "支付状态、退款、时效校验和高风险业务操作。"
+    },
+    {
+      "entity": "coverage",
+      "id": "payment-specific",
+      "path": [
+        "before"
+      ],
+      "before": "审批、状态机与分包已有通用练习；简历未说明这几块的具体字段、业务规则和个人负责接口，无法核对项目专属追问。",
+      "after": "选定一种模拟业务，明确角色、规则、执行方、失败状态和审计，再验证前端与服务端职责。"
+    },
+    {
+      "entity": "coverage",
+      "id": "internal-framework",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1、2 页：内部平台与工具栈。",
+      "after": "团队框架、RPC、契约工具、配置平台和测试设施。"
+    },
+    {
+      "entity": "coverage",
+      "id": "internal-framework",
+      "path": [
+        "before"
+      ],
+      "before": "已有分层、RPC、契约、迁移和测试方法追问；内部工具具体 API 与组织内职责不能从公开资料推断。",
+      "after": "说明各类工具解决的问题、调用链和扩展边界，用一个可复现请求解释协作方式。"
+    },
+    {
+      "entity": "coverage",
+      "id": "metrics",
+      "path": [
+        "basis"
+      ],
+      "before": "第 2、3 页：上传成功率、异常覆盖率、发布时长、迁移结果、预览耗时。",
+      "after": "性能、可靠性、测试覆盖与交付效率的指标定义。"
+    },
+    {
+      "entity": "coverage",
+      "id": "metrics",
+      "path": [
+        "before"
+      ],
+      "before": "这些数字已有针对性追问；题目能训练解释方法，原始统计与观察记录仍需要你提供。",
+      "after": "给出分子分母、样本、时间窗、环境与前后对照，区分结果变化、样本变化和改动贡献。"
+    },
+    {
+      "entity": "coverage",
+      "id": "ownership",
+      "path": [
+        "basis"
+      ],
+      "before": "第 1–3 页：主导/参与迁移、服务 10000+ 日活、15+ 模块、10+ 公共组件。",
+      "after": "项目职责、交付范围、协作分工和技术决策。"
+    },
+    {
+      "entity": "coverage",
+      "id": "ownership",
+      "path": [
+        "before"
+      ],
+      "before": "已有项目叙述、技术取舍和迁移证据题；项目总规模与个人交付范围需要保持一致。",
+      "after": "将团队规模与个人贡献分开，用设计、代码、测试或发布产物说明一个完整交付过程。"
+    },
+    {
+      "entity": "coverage",
+      "id": "testing",
+      "path": [
+        "title"
+      ],
+      "before": "Jest、Cypress、Part-UAT 与异常链路",
+      "after": "单元测试、端到端测试与异常链路"
+    },
+    {
+      "entity": "coverage",
+      "id": "ai-skill",
+      "path": [
+        "title"
+      ],
+      "before": "MCP、Skill 模块与 Claude Code",
+      "after": "MCP、任务模块与 AI 编码助手"
+    },
+    {
+      "entity": "coverage",
+      "id": "python",
+      "path": [
+        "title"
+      ],
+      "before": "Python 采集与 SaaS 交付经历",
+      "after": "Python 数据处理与服务交付"
+    },
+    {
+      "entity": "coverage",
+      "id": "realtime-video",
+      "path": [
+        "title"
+      ],
+      "before": "实时消息、video.js 与萤石云监控",
+      "after": "实时通信与播放器 SDK 集成"
+    },
+    {
+      "entity": "coverage",
+      "id": "payment-specific",
+      "path": [
+        "title"
+      ],
+      "before": "退款有效期、资金出境与跨境开通的具体职责",
+      "after": "支付业务规则、状态与高风险操作"
+    },
+    {
+      "entity": "coverage",
+      "id": "internal-framework",
+      "path": [
+        "title"
+      ],
+      "before": "XDC、Kite、XContract、XPage、Svrkit、Part-UAT",
+      "after": "团队框架、RPC 与工程协作"
+    },
+    {
+      "entity": "coverage",
+      "id": "metrics",
+      "path": [
+        "title"
+      ],
+      "before": "70%→99%、90%+、15 分钟、零事故与毫秒级",
+      "after": "性能、质量与交付指标"
+    },
+    {
+      "entity": "coverage",
+      "id": "ownership",
+      "path": [
+        "title"
+      ],
+      "before": "19 个接口、9000+ 行、10+ 后台、日活与个人贡献",
+      "after": "个人职责、项目规模与协作贡献"
+    },
+    {
+      "entity": "coverage",
+      "id": "payment-specific",
+      "path": [
+        "section"
+      ],
+      "before": "业务事实与成果证据",
+      "after": "项目复盘与表达"
+    },
+    {
+      "entity": "coverage",
+      "id": "internal-framework",
+      "path": [
+        "section"
+      ],
+      "before": "业务事实与成果证据",
+      "after": "项目复盘与表达"
+    },
+    {
+      "entity": "coverage",
+      "id": "metrics",
+      "path": [
+        "section"
+      ],
+      "before": "业务事实与成果证据",
+      "after": "项目复盘与表达"
+    },
+    {
+      "entity": "coverage",
+      "id": "ownership",
+      "path": [
+        "section"
+      ],
+      "before": "业务事实与成果证据",
+      "after": "项目复盘与表达"
+    },
+    {
+      "entity": "coverage",
+      "id": "testing",
+      "path": [
+        "evidence"
+      ],
+      "before": "准备一条自己写过的异常用例，讲清数据前置、独立断言、失败证据和清理。内部框架 API 以真实实现为准。",
+      "after": "准备一条异常场景用例，讲清数据前置、独立断言、等待条件、失败证据和清理；用熟悉的测试工具说明实现。"
+    },
+    {
+      "entity": "coverage",
+      "id": "python",
+      "path": [
+        "evidence"
+      ],
+      "before": "讲清当年使用的库、自己负责的工作和排障案例，现代改进方案与历史实现分别说明。",
+      "after": "选择一个数据处理或服务交付案例，说明任务调度、失败恢复和资源关闭；将实际实现与可行改进分别讲清。"
+    },
+    {
+      "entity": "coverage",
+      "id": "payment-specific",
+      "path": [
+        "evidence"
+      ],
+      "before": "每块准备一个真实页面或操作：输入、执行方、状态变化、失败码、审批与审计、自己的负责范围。具体支付规则按当时产品文档核对。",
+      "after": "选择支付、退款或审批场景，列出输入、执行方、状态变化、失败码和审计；具体业务规则以题设或采用的产品文档为准。"
+    },
+    {
+      "entity": "coverage",
+      "id": "internal-framework",
+      "path": [
+        "evidence"
+      ],
+      "before": "逐个说明工具解决什么问题、你调用或配置哪部分、一个请求如何经过这些工具。只展示允许分享的脱敏信息。",
+      "after": "选择熟悉的团队工具，说明解决的问题、自己使用或扩展的部分，以及一个请求如何经过这些工具。"
+    },
+    {
+      "entity": "coverage",
+      "id": "ownership",
+      "path": [
+        "evidence"
+      ],
+      "before": "列出亲自负责、共同完成与维护接手的部分。准备一个完整交付闭环；真实日活与模块数量以可核实记录说明。",
+      "after": "列出独立负责、协作完成与接手维护的部分，用一个交付闭环说明贡献；规模和结果采用能解释来源的数据。"
+    },
+    {
+      "entity": "groups",
+      "id": "resume-data",
+      "path": [
+        "title"
+      ],
+      "before": "简历补查：数据、缓存与工程部署",
+      "after": "数据、缓存与工程部署"
+    },
+    {
+      "entity": "groups",
+      "id": "resume-ui",
+      "path": [
+        "title"
+      ],
+      "before": "简历专项：前端交付与跨端集成",
+      "after": "前端交付与跨端集成"
+    },
+    {
+      "entity": "groups",
+      "id": "resume-integration",
+      "path": [
+        "title"
+      ],
+      "before": "简历专项：AI、测试与系统集成",
+      "after": "AI、测试与系统集成"
+    },
+    {
+      "entity": "groups",
+      "id": "cross",
+      "path": [
+        "title"
+      ],
+      "before": "小程序、跨端与 Python 经历",
+      "after": "小程序、跨端与 Python 应用"
+    },
+    {
+      "entity": "chains",
+      "id": "parity",
+      "path": [
+        "title"
+      ],
+      "before": "19 个接口怎么证明迁对了",
+      "after": "接口迁移与兼容性验证"
+    },
+    {
+      "entity": "chains",
+      "id": "rate",
+      "path": [
+        "title"
+      ],
+      "before": "“不足 70% 到 99%”如何经得住追问",
+      "after": "上传成功率与优化归因"
+    },
+    {
+      "entity": "chains",
+      "id": "coverage",
+      "path": [
+        "title"
+      ],
+      "before": "“异常链路覆盖 90%”怎么计算",
+      "after": "异常链路测试与覆盖率"
+    },
+    {
+      "entity": "chains",
+      "id": "pipeline",
+      "path": [
+        "title"
+      ],
+      "before": "“半天到 15 分钟”量的是什么",
+      "after": "CI/CD 发布效率与回滚"
+    },
+    {
+      "entity": "topics",
+      "id": "6",
+      "path": [
+        "sections",
+        "1",
+        "title"
+      ],
+      "before": "19 个接口怎么证明迁对了",
+      "after": "接口迁移与兼容性验证"
+    },
+    {
+      "entity": "topics",
+      "id": "7",
+      "path": [
+        "sections",
+        "4",
+        "title"
+      ],
+      "before": "“不足 70% 到 99%”如何经得住追问",
+      "after": "上传成功率与优化归因"
+    },
+    {
+      "entity": "topics",
+      "id": "27",
+      "path": [
+        "sections",
+        "1",
+        "title"
+      ],
+      "before": "“异常链路覆盖 90%”怎么计算",
+      "after": "异常链路测试与覆盖率"
+    },
+    {
+      "entity": "topics",
+      "id": "27",
+      "path": [
+        "sections",
+        "2",
+        "title"
+      ],
+      "before": "“半天到 15 分钟”量的是什么",
+      "after": "CI/CD 发布效率与回滚"
+    },
+    {
+      "entity": "questions",
+      "id": "quiz:6:2",
+      "path": [
+        "prompt"
+      ],
+      "before": "6 周完成 9000+ 行迁移零事故上线做了哪些保障？",
+      "after": "存量接口迁移上线，应怎样保障兼容性并控制发布风险？"
+    },
+    {
+      "entity": "questions",
+      "id": "quiz:6:2",
+      "path": [
+        "detail",
+        "example"
+      ],
+      "before": "可这样说明个人工作：“我负责的接口先固定 Long、空值、错误码和权限拒绝样例；上线前验证原单号重试不会重复执行，上线后按接口看业务完成率和尾延迟。团队的 9000+ 行是迁移规模，我会再说明自己负责哪些接口。”只有确实完成的动作才用过去时陈述。",
+      "after": "以订单标识适配为例：先固定长整数、空值、错误码和权限拒绝样例，验证新旧响应及日志序列化一致；写接口使用同一业务标识重试，检查没有重复执行。灰度后按接口观察业务完成率和尾延迟，再结合交付记录说明各环节的负责范围。"
+    },
+    {
+      "entity": "questions",
+      "id": "quiz:7:2",
+      "path": [
+        "prompt"
+      ],
+      "before": "上传成功率从 70% 提升到 99% 做了哪些优化？",
+      "after": "怎样提高大文件上传成功率，并验证优化是否有效？"
+    },
+    {
+      "entity": "questions",
+      "id": "quiz:9:0",
+      "path": [
+        "explanation"
+      ],
+      "before": "参考开场：我是叶正雄，有约五年研发经历，早期做 Python 数据采集，之后主要从事 Vue、React 和 Node.js 相关开发。最近在中软国际驻场腾讯，参与微信支付运营相关业务与接口迁移；此前在皓峰通讯参与文档协同平台，涉及大文件上传、文档权限和 BFF。我比较关注复杂业务状态、异常恢复和接口契约，今天可以结合接口迁移或上传恢复，展开讲方案选择、实现过程和验证方法。",
+      "after": "用“当前方向、关键能力、代表项目、岗位匹配”组织一分钟开场。可采用句式：“我是[姓名]，主要做[方向]，常用技术是[实际技术栈]。在[项目]中负责[具体范围]，围绕[问题]采用[方案]，通过[验证方式]确认结果。今天可以重点展开[一个熟悉的技术难点]。”选择一到两个能深入讨论的项目，讲清个人动作与结果来源；工作经历较少时，也可以使用实习或独立项目说明能力。"
+    },
+    {
+      "entity": "questions",
+      "id": "quiz:9:0",
+      "path": [
+        "detail",
+        "pitfalls"
+      ],
+      "before": "总研发年限与前端岗位时间要分开。不要把团队 19 个接口的迁移总量自动说成全部由个人完成，也不用逐段复述每份工作。",
+      "after": "经验年限应说明统计范围，团队交付规模与个人负责范围分别表达。开场优先保留与岗位有关的能力和项目，不必逐段复述全部经历。"
+    },
+    {
+      "entity": "questions",
+      "id": "quiz:9:1",
+      "path": [
+        "prompt"
+      ],
+      "before": "迁移 19 个 PHP 接口时遇到的最大挑战？怎么解决？(STAR 法则)",
+      "after": "如何用 STAR 讲清一次接口迁移中的技术挑战与解决过程？"
+    },
+    {
+      "entity": "questions",
+      "id": "quiz:9:1",
+      "path": [
+        "detail",
+        "pitfalls"
+      ],
+      "before": "“六周、9000+ 行、零事故”是结果与规模，不是困难本身。追问时讲你亲手做的代码/样例/发布步骤及失败前后的证据。",
+      "after": "周期、代码规模和上线结果用于说明背景，技术挑战应落到具体约束、最初判断、实现动作与验证证据。结果是团队共同完成时，再说明个人贡献和协作分工。"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:intro:0",
+      "path": [
+        "prompt"
+      ],
+      "before": "按这份简历做 60 秒开场，怎样安排信息？",
+      "after": "面试中的 60 秒自我介绍，怎样安排信息与项目重点？"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:intro:0",
+      "path": [
+        "explanation"
+      ],
+      "before": "参考开场：你好，我是叶正雄，有约五年开发经历，早期做 Python 数据采集，后来主要做前端及 Node.js 协同开发。最近在中软国际驻场腾讯，参与微信支付运营相关业务，接触分账、权限和异常链路的页面与接口；此前在皓峰通讯参与文档协同平台，涉及大文件上传、文档权限和 BFF。技术上主要使用 Vue、React、TypeScript，也在使用 AI 编程工具。今天可以重点聊接口迁移的兼容处理，以及上传恢复和权限一致性的设计取舍。",
+      "after": "先用约十秒说明应聘方向、经验范围和主力技术；接着用二十秒交代一个代表项目的用户问题与个人职责，再用二十秒说明最熟悉的技术难点、选择依据和验证结果；最后用一句话给出可继续追问的主题。项目应与岗位要求相关，例如状态管理、性能、接口设计或可靠性。经验较少时可用实习、课程或独立项目，讲清自己实际实现和验证的部分。"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:eval:3",
+      "path": [
+        "prompt"
+      ],
+      "before": "简历列了 AI 技术，面试官让你说自己真的做过哪部分，怎么答？",
+      "after": "面试官问 AI 项目中你实际实现了哪些部分，怎样说明职责与技术深度？"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:rdata-cache-timeline:0",
+      "path": [
+        "prompt"
+      ],
+      "before": "简历写了延迟双删。假定流程为删除缓存、更新数据库、延迟后再删：怎样构造第二次删除后仍回填旧值的执行顺序？",
+      "after": "使用延迟双删时，假定流程为删除缓存、更新数据库、延迟后再删：怎样构造第二次删除后仍回填旧值的执行顺序？"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:integration-image-job:0",
+      "path": [
+        "prompt"
+      ],
+      "before": "简历提到多模态图像生成。模拟一个参考图加文字的生成页：用户刷新时上游仍在执行，前端只保存了 loading，怎样恢复？",
+      "after": "设计一个参考图加文字的图像生成页：用户刷新时上游仍在执行，前端只保存了 loading，怎样恢复？"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:integration-skill:0",
+      "path": [
+        "prompt"
+      ],
+      "before": "简历同时写了 Skill 模块设计、MCP 和 Claude Code。以“检查接口迁移”为例，这三者分别承担什么？",
+      "after": "在 AI 辅助开发中，Skill 模块、MCP 和编码助手分别承担什么？以“检查接口迁移”为例说明。"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:integration-sso:0",
+      "path": [
+        "prompt"
+      ],
+      "before": "简历写了 ERP 集成和 SSO。若面试用 OIDC 授权码流程作例子，BFF 应怎样从登录回调建立本地身份？",
+      "after": "以 OIDC 授权码流程为例，多系统集成中的 BFF 应怎样从登录回调建立本地身份？"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:integration-fonts:0",
+      "path": [
+        "prompt"
+      ],
+      "before": "简历写了 kkFileView 离线环境 CJK 字体问题。浏览器预览中文变成方块，第一步怎样区分前端问题和转换问题？",
+      "after": "离线文档预览系统中，浏览器预览中文变成方块，第一步怎样区分前端问题和转换问题？"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:python:0",
+      "path": [
+        "prompt"
+      ],
+      "before": "早期做数据采集和 SaaS 交付，这段经历对现在的前端岗位有什么具体价值？",
+      "after": "数据处理和服务交付经验，怎样体现对前端岗位有价值的工程能力？"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:python:3",
+      "path": [
+        "prompt"
+      ],
+      "before": "如何回答“Python 岗算不算前端经验”？",
+      "after": "跨技术栈转向前端岗位时，怎样说明经验与岗位能力的匹配？"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:python:3",
+      "path": [
+        "explanation"
+      ],
+      "before": "先报总研发年限，再报前端岗位时间。选择一项可迁移能力作旁证，前端深度则用实际 Vue、React 项目的设计和验证来说明。",
+      "after": "先说明研发经历与前端实践各自的范围，再将可迁移能力对应到岗位要求。例如数据任务的取消、恢复和资源管理，可对应前端异步流程与接口排错；部署交付经验可对应构建、日志和发布。最后用一个前端项目展开组件、状态、性能或测试细节，让面试官能核对已经具备的能力和继续学习的方向。"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:parity:3",
+      "path": [
+        "prompt"
+      ],
+      "before": "你说“零事故”，面试官问如何证明，怎么答？",
+      "after": "如果项目总结声称接口迁移“零事故”，应怎样给出可核对的证据？"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:coverage:0",
+      "path": [
+        "prompt"
+      ],
+      "before": "你写了端到端测试，面试官问“90% 的分母是什么”，如何说明？",
+      "after": "如果测试报告声称异常场景覆盖率为 90%，应怎样说明分母与统计口径？"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:pipeline:0",
+      "path": [
+        "prompt"
+      ],
+      "before": "搭完 GitLab CI 和 Docker 后发布只要 15 分钟。你怎样描述原流程与新流程？",
+      "after": "发布流程改为 CI/CD 后，怎样比较改造前后的交付效率？"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:pipeline:3",
+      "path": [
+        "explanation"
+      ],
+      "before": "用代表性操作验证前端入口、静态资源、接口契约和数据兼容；记录恢复到能完成业务动作的时间。把构建 15 分钟与故障恢复时间分别度量。",
+      "after": "用代表性操作验证前端入口、静态资源、接口契约和数据兼容，记录恢复到能完成业务动作的时间。构建耗时、发布耗时与故障恢复时间分别度量，并明确各自的起止点和验收范围。"
+    },
+    {
+      "entity": "questions",
+      "id": "quiz:26:4",
+      "path": [
+        "detail",
+        "example"
+      ],
+      "before": "输入“快手”时，拼音阶段发出 kuai 的请求并不算错，错在这次请求的响应晚于最终“快手”的结果还去覆盖它。组合期间只维护输入框显示、不触发最终查询；选词结束按最终值走一次统一调度，并带上递增的查询序号，回写前核对序号。",
+      "after": "输入“天气”时，拼音阶段发出 tian 的请求并不算错，错在这次请求的响应晚于最终“天气”的结果还去覆盖它。组合期间只维护输入框显示、不触发最终查询；选词结束按最终值走一次统一调度，并带上递增的查询序号，回写前核对序号。"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:media-ime:0",
+      "path": [
+        "prompt"
+      ],
+      "before": "搜索框监听 input 做防抖，用户用拼音输入“快手”时已发出 kuai 的查询。如何修正？",
+      "after": "搜索框监听 input 做防抖，用户用拼音输入“天气”时已发出 tian 的查询。如何修正？"
+    }
+  ]
+}

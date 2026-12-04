@@ -10,6 +10,7 @@ import {
 } from "../infrastructure/content-repository";
 import { api } from "../infrastructure/ai-client";
 import { validQuestion } from "../domain/content-validation";
+import { generalizeContent } from "./general-content";
 
 export const bank = reactive(structuredClone(raw) as unknown as Bank);
 let publicSnapshot = structuredClone(raw) as unknown as Bank;
@@ -126,14 +127,14 @@ export async function restoreContent() {
       knownQuestionIds.add(q.id);
     }
   }
-  if (cached.bank) activate(validateBank(cached.bank));
+  if (cached.bank) activate(await generalizeContent(validateBank(cached.bank)));
   if (cached.personal) addPersonal(cached.personal);
 }
 export async function syncContent() {
   const result = await api<{ bank: Bank }>("/content/manifest", {
     signal: AbortSignal.timeout(5000),
   });
-  const next = validateBank(result.bank);
+  const next = await generalizeContent(validateBank(result.bank));
   await cachePublic(next);
   activate(next);
 }

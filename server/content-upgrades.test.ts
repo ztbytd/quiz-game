@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { database, migrate, type Database } from "./db.ts";
 import { createApp } from "./app.ts";
-import { initializeContent, reviewedRevision } from "./content-upgrades.ts";
+import {
+  initializeContent,
+  reviewedRevision,
+  generalRevision,
+} from "./content-upgrades.ts";
 
 const seed = JSON.parse(
   await readFile(new URL("../src/data/bank.json", import.meta.url), "utf8"),
@@ -43,7 +47,7 @@ test("reviewed seed keeps all question identities and records the eight revised 
     seed.questions.map((q: any) => q.id),
     old.questions.map((q: any) => q.id),
   );
-  assert.equal(seed.version, "2026.11.23-quality.2");
+  assert.equal(seed.version, generalRevision.bankVersion);
   assert.equal(
     new Set(reviewedRevision.patches.map((patch) => patch.id)).size,
     8,

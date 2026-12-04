@@ -1,0 +1,922 @@
+{
+  "id": "2026.12.04-general.1",
+  "bankVersion": "2026.12.04-general.1",
+  "patches": [
+    {
+      "entity": "coverage",
+      "id": "language",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "313a2d6fac3b0e590f26fbd9232b48e12f63cf04b5e769670cf4c6917ce79e69"
+    },
+    {
+      "entity": "coverage",
+      "id": "language",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "7949038ebc87934da630fb00f9b3efe2596ab3c2fefa05b97d17030f912cf821"
+    },
+    {
+      "entity": "coverage",
+      "id": "vue",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "640203e237e008d2c50abc074e74d84d421783d80f39bbbff94c5bbcd08e5f72"
+    },
+    {
+      "entity": "coverage",
+      "id": "vue",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "868a7bb20848f21c2bbff125da9a3e5dc26ba5b188dfd441c57cdd3451b301b5"
+    },
+    {
+      "entity": "coverage",
+      "id": "react-redux",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "46f875c865cf4768baed25cf5c8dc9a40f08b33e88224214e0200ce0bdc94ca6"
+    },
+    {
+      "entity": "coverage",
+      "id": "react-redux",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "298db2a9221fe86fc7e310aace1786c3a6131bc5d6a24e4152e213fb4f7d7513"
+    },
+    {
+      "entity": "coverage",
+      "id": "node-rpc",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "6ba1533141eaa71cf2aa3a7e7adf5db26ca7ee3f18db3c83d2cba6a218487946"
+    },
+    {
+      "entity": "coverage",
+      "id": "node-rpc",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "30ae2e05448e6da9fcf4574cad3a594eb9167f7dcc1b56e54902105f2e7cf610"
+    },
+    {
+      "entity": "coverage",
+      "id": "mysql",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "72314aaba74d4b912135e2e30045524dae78dd5cea215393c3ffbf110d127ec3"
+    },
+    {
+      "entity": "coverage",
+      "id": "mysql",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "fc13af83fe3b0d19cf0ee651e8915a3a0abdbbe774bc569e3d8ab647d69ec869"
+    },
+    {
+      "entity": "coverage",
+      "id": "mongo",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "1106ffed02b777a6e113c5d23afe2ca79fe9f8dc403b6c9d6d1f46776feff347"
+    },
+    {
+      "entity": "coverage",
+      "id": "mongo",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "ced782475f1e9790e6b552d087163847f4c6361e64be4f8d75fe98ed987b71b6"
+    },
+    {
+      "entity": "coverage",
+      "id": "redis",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "970f0079b3378e52f185d1df53bf70c5b8f722e2e6600dc214289d1a87fed130"
+    },
+    {
+      "entity": "coverage",
+      "id": "redis",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "b5d814af9812b527f851a2e2da9eb4d3da2fcbbab64fc22bcaff83d518e18934"
+    },
+    {
+      "entity": "coverage",
+      "id": "vite-config",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "351892a473c03847bccd39bb77a79bf40d66af68bf6a3b5611961849736b4c13"
+    },
+    {
+      "entity": "coverage",
+      "id": "vite-config",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "768504439d7e9eed7cfed34edb0dc89a2e2d73e3b5c05ec16f2fa1f37020a707"
+    },
+    {
+      "entity": "coverage",
+      "id": "deploy",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "a9ea27d4b3ecaacc28d5e2ccfa30a8d0743d3dfc3e91d54f28969290091b2db6"
+    },
+    {
+      "entity": "coverage",
+      "id": "deploy",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "25b0a8cad8b026e82e3f747be3fb704d444df4c870d1d364075f675c6fe5430a"
+    },
+    {
+      "entity": "coverage",
+      "id": "proxy-process",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "3098f49617768976792040bd82375da302cef31a57fdef0ff41dcd2045690767"
+    },
+    {
+      "entity": "coverage",
+      "id": "proxy-process",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "0073551388f163c4d77c1184d6fff09b717d75f39767cb72590fa1dc08850077"
+    },
+    {
+      "entity": "coverage",
+      "id": "testing",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "e14d9b54ac11f4f12390915e599e4f33fb41f40b569866b566105a5d8147d2fc"
+    },
+    {
+      "entity": "coverage",
+      "id": "testing",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "5df7255275b7a47868f8bc7934e0f3b975bad445493480d6b51cf726d5c14d5d"
+    },
+    {
+      "entity": "coverage",
+      "id": "ai-core",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "5a90afdd92bd0e6827bab7271ef3e17659aa43acce774d92dba7fa26a4a4da9d"
+    },
+    {
+      "entity": "coverage",
+      "id": "ai-core",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "e57545ddb4a65875ce4cba13733dad6ffc7c8cce6fcf4cd30878aeca6146a534"
+    },
+    {
+      "entity": "coverage",
+      "id": "ai-image",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "e584e3641c6a57d24510fd9e9355e85e4366d1fbac41750053940fc7e93c1950"
+    },
+    {
+      "entity": "coverage",
+      "id": "ai-image",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "8e95f1a9bd869ed174b78015fedc4815e29bb119a80066780f9c7e10cf489cd2"
+    },
+    {
+      "entity": "coverage",
+      "id": "ai-skill",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "afd51634c7262523ac98267a06afe9f1cea4bd282db4c36b298d5b7447ad3a49"
+    },
+    {
+      "entity": "coverage",
+      "id": "ai-skill",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "4709b87cdbddb4969b548306b341ca223633caea5fe7732f225f650e35367266"
+    },
+    {
+      "entity": "coverage",
+      "id": "cross-platform",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "1d095ffc712410f47273f02bb9d6fd2659c47b3722caa29704b06f2e7279f1b9"
+    },
+    {
+      "entity": "coverage",
+      "id": "cross-platform",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "91c5e3463f05611ee9bbdff355254a38bab2cfe8db6781558d8cef034629c268"
+    },
+    {
+      "entity": "coverage",
+      "id": "python",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "e17db6dd16018ad5541aed09d0b54c4446a2a5d0acf87899497b603e2e46b470"
+    },
+    {
+      "entity": "coverage",
+      "id": "python",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "c070aa4961c2f1c3112a1900eea5df45f224618fded07b62f583e6fbbbd20fb8"
+    },
+    {
+      "entity": "coverage",
+      "id": "payment-flow",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "24ce8e63554c66f81efb245c18b041496f8956b08b93db7fed5f90b82f387d2f"
+    },
+    {
+      "entity": "coverage",
+      "id": "payment-flow",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "8397c254e474dba0a892b52d70f2388f6bf51f71e875576f820c5c5eec326fc1"
+    },
+    {
+      "entity": "coverage",
+      "id": "payment-form",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "2701fe4265119f11fa4dd72bab976502307dc29e8972d3c54adf8d461b2615b5"
+    },
+    {
+      "entity": "coverage",
+      "id": "payment-form",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "8e8ad8740e4b40ab94ca6a47b14d98387dbeb8ea5e9f8fd332b8df179319bf99"
+    },
+    {
+      "entity": "coverage",
+      "id": "upload-files",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "5edbf5579d6e434ab8f0c595bd952acfd4c0c091d9e35950a1165f912511692e"
+    },
+    {
+      "entity": "coverage",
+      "id": "upload-files",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "708898c40ed64214ecb968005c121fdd7677f317206cceb4bc17f05a1fa48b7e"
+    },
+    {
+      "entity": "coverage",
+      "id": "file-lifecycle",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "5d66d8c27dfb5953dd1136d946ed2b1494589ca5a7fe2f30f1198ac7f6655482"
+    },
+    {
+      "entity": "coverage",
+      "id": "file-lifecycle",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "ccf120a0d5a7c9346064894ec4c7280da200839a41d61acce5e02841e6abc462"
+    },
+    {
+      "entity": "coverage",
+      "id": "file-permissions",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "e52bddabed254c1a9cccb92b1a25bd06bc0ecde57df4bf2ab9982cce05ef02e5"
+    },
+    {
+      "entity": "coverage",
+      "id": "file-permissions",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "23b76f4084ce6882b7e01057c81ab85b3354ae65aa9456a6c302aa3189564f72"
+    },
+    {
+      "entity": "coverage",
+      "id": "preview-fonts",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "f192ed1c507295a92cb86194a11c419037e5c2535ce4f21820c56c631c1c347f"
+    },
+    {
+      "entity": "coverage",
+      "id": "preview-fonts",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "466419b4fe26367f7a9faa7b4f17269bab1b278efd8942657870ad95b2ddbecb"
+    },
+    {
+      "entity": "coverage",
+      "id": "editor",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "6e823574f61b89958e19070fbd74a5d6b0ce4b0252dbe3115a6fe1f879c31aeb"
+    },
+    {
+      "entity": "coverage",
+      "id": "editor",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "7e097ee2c2bb6d624193d09984dfb3a457fa2f63694da01426ed84bfcf1badf4"
+    },
+    {
+      "entity": "coverage",
+      "id": "sso-bff",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "f74c4d5d7d9903917951d6ade630524d78b1b9d93e372c66fe4b6e62cd250a98"
+    },
+    {
+      "entity": "coverage",
+      "id": "sso-bff",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "74e98cb6d38d9212cdcf160beef2c52416ec9fde1ec6313268630e5404ebd2b1"
+    },
+    {
+      "entity": "coverage",
+      "id": "chart",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "259a1eca219da982edd0d44f93169fcc0d76431d598021db1a01dfe385a47737"
+    },
+    {
+      "entity": "coverage",
+      "id": "chart",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "c9efe8e0771deafa9e4867eb8d2b4e6e9715c202b5c0ffc586ccd9e10c26185f"
+    },
+    {
+      "entity": "coverage",
+      "id": "realtime-video",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "b86741a6639ba72893cb6f727bbbe74e38f2c24345b29a103ded0ba7176f03a5"
+    },
+    {
+      "entity": "coverage",
+      "id": "realtime-video",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "fb024984b5131b649029bbe794f33b7095e6cd01b08c54e384b09bf20799629b"
+    },
+    {
+      "entity": "coverage",
+      "id": "payment-specific",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "3bba8b894ef773e36b901fbf9311daf51f45f9dd2d53a35e29691a2cb0c9eef7"
+    },
+    {
+      "entity": "coverage",
+      "id": "payment-specific",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "641e73024c0f3194ac557e05486b8624966e9b469d154f3c6bf5da010c2f6a11"
+    },
+    {
+      "entity": "coverage",
+      "id": "internal-framework",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "773d45345d2f96b6c9e8d86218328854a72dce4c7c047bfdb750202e2385a1f5"
+    },
+    {
+      "entity": "coverage",
+      "id": "internal-framework",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "1fded0283e317caa0441c4ac74f883122026946132a48a206fcf64b0fa0ba2f4"
+    },
+    {
+      "entity": "coverage",
+      "id": "metrics",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "87018178a7d9d61211bc7fb02ed6a4f23d1973fa263cc38c9ebd626ac2cc1ebd"
+    },
+    {
+      "entity": "coverage",
+      "id": "metrics",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "9c4676ca0b47a7c9015f082431456c28b19c8313449293f8e65234ed8be7842c"
+    },
+    {
+      "entity": "coverage",
+      "id": "ownership",
+      "path": [
+        "basis"
+      ],
+      "beforeHash": "82d6252aaea2a6fdbdf511da02cd7baccb962c7ef53865e9b1591cc9e589e1de"
+    },
+    {
+      "entity": "coverage",
+      "id": "ownership",
+      "path": [
+        "before"
+      ],
+      "beforeHash": "74c93b67b7e605ecd1625a9a7381912fab5a6d8b19052733153a37cab1625e8f"
+    },
+    {
+      "entity": "coverage",
+      "id": "testing",
+      "path": [
+        "title"
+      ],
+      "beforeHash": "05735e3f4d76b0c469cc520ad409d3749e2fb235379d7da79fe7f00760e1bea1"
+    },
+    {
+      "entity": "coverage",
+      "id": "ai-skill",
+      "path": [
+        "title"
+      ],
+      "beforeHash": "f1284ac9aa7bf42eeab39b5286beeeec85f9069c63a81b0a1a60a75ad107ea1a"
+    },
+    {
+      "entity": "coverage",
+      "id": "python",
+      "path": [
+        "title"
+      ],
+      "beforeHash": "2eaa82c99d141dd2dfe9a005581db034e40c0be2c79a772c601fe888fff159fc"
+    },
+    {
+      "entity": "coverage",
+      "id": "realtime-video",
+      "path": [
+        "title"
+      ],
+      "beforeHash": "ce392c91e4d2d7cc3028f2303f7338db9a64b3d1203b2d972a23618669b98423"
+    },
+    {
+      "entity": "coverage",
+      "id": "payment-specific",
+      "path": [
+        "title"
+      ],
+      "beforeHash": "d7d836b43d67c75774f003e5e70663cc6bb875039e358ab30b3e92619a749bbc"
+    },
+    {
+      "entity": "coverage",
+      "id": "internal-framework",
+      "path": [
+        "title"
+      ],
+      "beforeHash": "7f4e89b2c83f84e38812f3fae558ce19e9fcc579848cc14a6b34db91f454dc23"
+    },
+    {
+      "entity": "coverage",
+      "id": "metrics",
+      "path": [
+        "title"
+      ],
+      "beforeHash": "ee952f8dfd8ff708566301b9861c0f8503f9ceb77afb4c744003774292818e67"
+    },
+    {
+      "entity": "coverage",
+      "id": "ownership",
+      "path": [
+        "title"
+      ],
+      "beforeHash": "b0122b42cca5c77da83887a05196b7e7c0a87da2758176236425d914f0917f42"
+    },
+    {
+      "entity": "coverage",
+      "id": "payment-specific",
+      "path": [
+        "section"
+      ],
+      "beforeHash": "e7410d5e5a177e612d211bcc15615d51f8bd9def8cdcdfcd2cee833f27aac9bb"
+    },
+    {
+      "entity": "coverage",
+      "id": "internal-framework",
+      "path": [
+        "section"
+      ],
+      "beforeHash": "e7410d5e5a177e612d211bcc15615d51f8bd9def8cdcdfcd2cee833f27aac9bb"
+    },
+    {
+      "entity": "coverage",
+      "id": "metrics",
+      "path": [
+        "section"
+      ],
+      "beforeHash": "e7410d5e5a177e612d211bcc15615d51f8bd9def8cdcdfcd2cee833f27aac9bb"
+    },
+    {
+      "entity": "coverage",
+      "id": "ownership",
+      "path": [
+        "section"
+      ],
+      "beforeHash": "e7410d5e5a177e612d211bcc15615d51f8bd9def8cdcdfcd2cee833f27aac9bb"
+    },
+    {
+      "entity": "coverage",
+      "id": "testing",
+      "path": [
+        "evidence"
+      ],
+      "beforeHash": "95dea5f95c9a44d35c68eb116258d02f3059633e4f43c39f3f7ee6677a9e5c02"
+    },
+    {
+      "entity": "coverage",
+      "id": "python",
+      "path": [
+        "evidence"
+      ],
+      "beforeHash": "03d462159c1702df42e0101a0c253849a378901d1a1a7ecbbd84b5a70cb07374"
+    },
+    {
+      "entity": "coverage",
+      "id": "payment-specific",
+      "path": [
+        "evidence"
+      ],
+      "beforeHash": "8605320e2362ff25cc20cb07251cb76b74349a1f6a0b1b013efe02245a28aff0"
+    },
+    {
+      "entity": "coverage",
+      "id": "internal-framework",
+      "path": [
+        "evidence"
+      ],
+      "beforeHash": "c5b393a4bad31260daf7c67dae3b6cc56d105f596a7ed15ce1df481d60016e4a"
+    },
+    {
+      "entity": "coverage",
+      "id": "ownership",
+      "path": [
+        "evidence"
+      ],
+      "beforeHash": "934fd671bd3876d945090f31cf55005cdbf028ae82f9f7e8a3750c1124d824a9"
+    },
+    {
+      "entity": "groups",
+      "id": "resume-data",
+      "path": [
+        "title"
+      ],
+      "beforeHash": "8b207de4dc29db692c4fd5a52cf640209ee6ba6cd8c13cb655e7df23eef3ecf7"
+    },
+    {
+      "entity": "groups",
+      "id": "resume-ui",
+      "path": [
+        "title"
+      ],
+      "beforeHash": "557541e611b6264a9f3378228be443332f32f343d7c4f11a175010765ee3b283"
+    },
+    {
+      "entity": "groups",
+      "id": "resume-integration",
+      "path": [
+        "title"
+      ],
+      "beforeHash": "dd6b00a8b24f183fff334956c15d5474c3da13d907101f9e404377f5b635f66f"
+    },
+    {
+      "entity": "groups",
+      "id": "cross",
+      "path": [
+        "title"
+      ],
+      "beforeHash": "4087c37fd61168959acb45c5defb13dbe83066d031483732c034e5e5ff81cfc6"
+    },
+    {
+      "entity": "chains",
+      "id": "parity",
+      "path": [
+        "title"
+      ],
+      "beforeHash": "0d7c353886f3acd5ea6a6617b142090ce28fefe5b2fa06daeff5cbb283a5ba45"
+    },
+    {
+      "entity": "chains",
+      "id": "rate",
+      "path": [
+        "title"
+      ],
+      "beforeHash": "0a8951773d7b7422d74198c4b64b7acbd5ec84a6dd5bb6c26a63dc5d49fc4fa9"
+    },
+    {
+      "entity": "chains",
+      "id": "coverage",
+      "path": [
+        "title"
+      ],
+      "beforeHash": "75ce68e6cb29f4ede65fc7499b89969a5eea308b15723120e033f779be48bde4"
+    },
+    {
+      "entity": "chains",
+      "id": "pipeline",
+      "path": [
+        "title"
+      ],
+      "beforeHash": "07a37c6f46a87b6f4bed208f7d157486d7af00f70dbef28764536ab4cb5581b9"
+    },
+    {
+      "entity": "topics",
+      "id": "6",
+      "path": [
+        "sections",
+        "1",
+        "title"
+      ],
+      "beforeHash": "0d7c353886f3acd5ea6a6617b142090ce28fefe5b2fa06daeff5cbb283a5ba45"
+    },
+    {
+      "entity": "topics",
+      "id": "7",
+      "path": [
+        "sections",
+        "4",
+        "title"
+      ],
+      "beforeHash": "0a8951773d7b7422d74198c4b64b7acbd5ec84a6dd5bb6c26a63dc5d49fc4fa9"
+    },
+    {
+      "entity": "topics",
+      "id": "27",
+      "path": [
+        "sections",
+        "1",
+        "title"
+      ],
+      "beforeHash": "75ce68e6cb29f4ede65fc7499b89969a5eea308b15723120e033f779be48bde4"
+    },
+    {
+      "entity": "topics",
+      "id": "27",
+      "path": [
+        "sections",
+        "2",
+        "title"
+      ],
+      "beforeHash": "07a37c6f46a87b6f4bed208f7d157486d7af00f70dbef28764536ab4cb5581b9"
+    },
+    {
+      "entity": "questions",
+      "id": "quiz:6:2",
+      "path": [
+        "prompt"
+      ],
+      "beforeHash": "7d32c56bd1ca69244dcd53aa5fcda5e4226e254c46c1db93f857802c7f8875eb"
+    },
+    {
+      "entity": "questions",
+      "id": "quiz:6:2",
+      "path": [
+        "detail",
+        "example"
+      ],
+      "beforeHash": "7f141c611a0caac12034bc8657a9721c575ffa1c38248678c7db78ec30aca459"
+    },
+    {
+      "entity": "questions",
+      "id": "quiz:7:2",
+      "path": [
+        "prompt"
+      ],
+      "beforeHash": "63224500a1113b20da043c6a79bcfb25f5c77b39c2ca988a997be9690eef83ee"
+    },
+    {
+      "entity": "questions",
+      "id": "quiz:9:0",
+      "path": [
+        "explanation"
+      ],
+      "beforeHash": "9035821c1cb19c9ad04fe4a6facb3287f12102a7dfaf47daaed62e4db97320e6"
+    },
+    {
+      "entity": "questions",
+      "id": "quiz:9:0",
+      "path": [
+        "detail",
+        "pitfalls"
+      ],
+      "beforeHash": "63120d7a8ef600a3549491a4637be7140d1f77291c1be52f247436025fd6c3d3"
+    },
+    {
+      "entity": "questions",
+      "id": "quiz:9:1",
+      "path": [
+        "prompt"
+      ],
+      "beforeHash": "009c20fa824cb72a38bed8c3ed3cdd6e7ba27339cef7ee1b357319323da19158"
+    },
+    {
+      "entity": "questions",
+      "id": "quiz:9:1",
+      "path": [
+        "detail",
+        "pitfalls"
+      ],
+      "beforeHash": "db2b1e164afab2ec278450793a35d3a037ede8d91f65a699095cdd56e812207c"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:intro:0",
+      "path": [
+        "prompt"
+      ],
+      "beforeHash": "8d851299ba1f7007fe7ac6aaf05031d631cfa8fd6f1117734b34db087ff516de"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:intro:0",
+      "path": [
+        "explanation"
+      ],
+      "beforeHash": "ba66f687238675f1f2f678f052d883847c15d5ab2996ea4732f194cfd99f3658"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:eval:3",
+      "path": [
+        "prompt"
+      ],
+      "beforeHash": "a9e5a3cbe684fe1bc1f20ae7d634d8cb1a8966200b738a8f3bbec7c3750ab8f1"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:rdata-cache-timeline:0",
+      "path": [
+        "prompt"
+      ],
+      "beforeHash": "11a841c9552eab390e07156836ce0352b5d5f38ef3b97b220df0401c19c5292d"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:integration-image-job:0",
+      "path": [
+        "prompt"
+      ],
+      "beforeHash": "ebe511db934ca57e41a95cc03aec9c101e2771299e12219cca879ca6894ba925"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:integration-skill:0",
+      "path": [
+        "prompt"
+      ],
+      "beforeHash": "4dce03764497e12ef2a2ee9871b648f630fbba3c36a3dab1ba2e9b07948b5bac"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:integration-sso:0",
+      "path": [
+        "prompt"
+      ],
+      "beforeHash": "c7e037eca88cc782c5b21a46e9a21de7fc6ce71362827de2e2e55f6c9b4cb3b6"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:integration-fonts:0",
+      "path": [
+        "prompt"
+      ],
+      "beforeHash": "55928e8713b7151bd8481c7b22e01043c93d532436f4754188425eece6ccc715"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:python:0",
+      "path": [
+        "prompt"
+      ],
+      "beforeHash": "9cfd67f8dba897de2c0ccb4eb4f3e1c9eecde28c1014f29f835fef6421300290"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:python:3",
+      "path": [
+        "prompt"
+      ],
+      "beforeHash": "eccfc615e0c049a237fac87cc5b397aa0557fb145aa2dfb107c8aae7cf840ceb"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:python:3",
+      "path": [
+        "explanation"
+      ],
+      "beforeHash": "f9edb663af6a795bfddab4cac11150ec80de4d1753cf4e2d95a66893226daa4a"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:parity:3",
+      "path": [
+        "prompt"
+      ],
+      "beforeHash": "63780e811776360456615af98cbee698ad66712e02154668bb150de633906356"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:coverage:0",
+      "path": [
+        "prompt"
+      ],
+      "beforeHash": "61dbab1f2603e5f3c19f041c3eefb8df2d7536345cb6921d1abd4e75e23a29a7"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:pipeline:0",
+      "path": [
+        "prompt"
+      ],
+      "beforeHash": "a8ebc8e72979766bdcec0ab8b5913727cdafc80d44ca9450e329297d01a0d5d1"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:pipeline:3",
+      "path": [
+        "explanation"
+      ],
+      "beforeHash": "54d0eb05fae69b093b4d1857bc97c625ebc060be69e06abd44a0259d410368dc"
+    },
+    {
+      "entity": "questions",
+      "id": "quiz:26:4",
+      "path": [
+        "detail",
+        "example"
+      ],
+      "beforeHash": "c10c34086d3480c6dcedb91e7fbcf9826809f05e36b7c2dd117248a857b7e712"
+    },
+    {
+      "entity": "questions",
+      "id": "oral:media-ime:0",
+      "path": [
+        "prompt"
+      ],
+      "beforeHash": "3b609fc7beb3c9b84fe582317d26daebdb340087a6e8ae2ae9782094fb04ba7e"
+    }
+  ]
+}

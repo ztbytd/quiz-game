@@ -143,10 +143,10 @@ onUnmounted(() => {
           ></RouterLink
         >
       </nav>
-      <div class="nav-caption second-caption">我的准备</div>
-      <nav class="side-nav" aria-label="个人学习">
-        <RouterLink to="/resume" :class="{ selected: active('/resume') }"
-          ><AppIcon name="document" /><span>简历对照</span></RouterLink
+      <div class="nav-caption second-caption">备考工具</div>
+      <nav class="side-nav" aria-label="备考工具">
+        <RouterLink to="/prepare" :class="{ selected: active('/prepare') }"
+          ><AppIcon name="document" /><span>面试清单</span></RouterLink
         ><RouterLink to="/profile" :class="{ selected: active('/profile') }"
           ><AppIcon name="history" /><span>学习记录</span></RouterLink
         >

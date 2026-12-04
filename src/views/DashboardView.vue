@@ -5,7 +5,7 @@ import { useLearningStore } from "@/stores/learning";
 import AppIcon from "@/components/AppIcon.vue";
 const store = useLearningStore();
 const featured = computed(() =>
-  ["0", "3", "18", "16"]
+  ["0", "3", "4", "2"]
     .map((id) => bank.topics.find((t) => t.id === id))
     .filter((t) => !!t),
 );
@@ -324,11 +324,11 @@ const tones = ["sage", "blue", "peach", "lavender"];
         </section>
         <section class="rail-links">
           <h2>专项练习</h2>
-          <RouterLink to="/resume"
+          <RouterLink to="/prepare"
             ><span class="rail-icon peach"><AppIcon name="document" /></span>
             <div>
-              <strong>简历对照</strong>
-              <p>逐项核对项目与技能</p>
+              <strong>面试清单</strong>
+              <p>梳理知识、实践与表达</p>
             </div>
             <AppIcon name="chevron-right" :size="14" /></RouterLink
           ><RouterLink to="/library?tab=oral"

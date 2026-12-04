@@ -45,9 +45,13 @@ export const router = createRouter({
       meta: { title: "学习记录" },
     },
     {
-      path: "/resume",
+      path: "/prepare",
       component: () => import("./views/ResumeView.vue"),
-      meta: { title: "简历对照" },
+      meta: { title: "面试清单" },
+    },
+    {
+      path: "/resume",
+      redirect: (to) => ({ path: "/prepare", query: to.query, hash: to.hash }),
     },
     { path: "/:pathMatch(.*)*", redirect: "/" },
   ],

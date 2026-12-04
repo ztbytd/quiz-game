@@ -214,7 +214,7 @@ function initialDraft() {
   if (nextAction.value === "assess")
     return "请点评我对当前题目的回答，指出已答到的要点和具体遗漏。";
   if (isInterview.value && !ai.current)
-    return "请围绕高级前端工程师岗位开始模拟面试，先问一道主问题，再根据我的回答追问。";
+    return "请开始前端工程师岗位的模拟面试，先问一道主问题，再根据我的回答追问。";
   return "";
 }
 function restoreDraft() {
