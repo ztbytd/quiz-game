@@ -72,17 +72,18 @@ async function main() {
                   };
           } else if (
             endpoint === "/conversations" ||
-            endpoint === "/personal" ||
+            endpoint === "/my/questions" ||
             endpoint === "/admin/candidates" ||
-            endpoint === "/admin/releases" ||
-            endpoint === "/personal/questions"
+            endpoint === "/admin/releases"
           )
             data = { items: [] };
-          else
+          else {
+            errors.push("Unexpected fixture request: " + endpoint);
             return route.fulfill({
               status: 404,
               json: { error: "Unknown fixture endpoint" },
             });
+          }
           await route.fulfill({ json: data });
         });
         await page.goto(url.href + "#/admin");

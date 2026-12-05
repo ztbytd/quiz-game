@@ -993,11 +993,20 @@ async function deviceResumeAndAccountFence(page, state, server, width) {
   await page.goto(url("/profile"));
   await idle(page);
   state.holdSync = true;
-  await panel(page)
-    .getByRole("button", { name: "立即同步", exact: true })
-    .click();
+  // Returning to the profile may already have started an automatic sync.
+  // Hold that response or trigger one as soon as the manual control is ready.
+  const refresh = panel(page).getByRole("button", {
+    name: "立即同步",
+    exact: true,
+  });
   await until(
-    () => state.held.length,
+    async () => {
+      if (!state.held.length && (await refresh.count()))
+        await refresh.evaluate((button) => {
+          if (!button.disabled) button.click();
+        });
+      return state.held.length;
+    },
     (n) => n > 0,
     "A previous account response remains in flight",
   );

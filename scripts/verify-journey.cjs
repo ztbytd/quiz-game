@@ -103,8 +103,11 @@ function errorsFor(p) {
     headless: true,
     executablePath:
       process.env.CHROME_PATH ||
-      ((await fs.stat("C:/Program Files/Google/Chrome/Application/chrome.exe").catch(() => null))
-        ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : undefined),
+      ((await fs
+        .stat("C:/Program Files/Google/Chrome/Application/chrome.exe")
+        .catch(() => null))
+        ? "C:/Program Files/Google/Chrome/Application/chrome.exe"
+        : undefined),
   });
   try {
     const guest = await browser.newContext({
@@ -364,7 +367,9 @@ function errorsFor(p) {
         await page
           .getByRole("textbox", { name: "给 AI 发送消息" })
           .fill(
-            "请详细讲解大文件分片上传的完整方案，包含重试、幂等、并发和恢复。",
+            live
+              ? "请详细讲解大文件分片上传的完整方案，包含重试、幂等、并发和恢复。"
+              : "fixture-wait-for-cancel：解释分片上传的恢复流程。",
           );
         await page
           .getByRole("button", { name: "发送消息", exact: true })

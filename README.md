@@ -8,18 +8,21 @@
 - 通用前端面试清单、知识点检索、关联追问和回答笔记。
 - 独立 AI Tab、会话历史、题目关联、多轮交流、实时增量与连续显示、断线恢复。
 - 会话历史分页、标题与正文检索、命中消息定位及长对话消息分批读取。
-- 会话固定背景、主动整理记忆、摘要来源定位及修正，按预算保留完整近期问答。
-- 每个账号可在 AI 设置中配置个人接口、模型和 Key，支持连接测试与恢复站点默认。
+- 会话固定背景、手动或按需启用的自动记忆整理，以及摘要来源定位和修正。
+- 每个账号可在 AI 设置中配置个人接口、模型和 Key，支持读取模型列表，分别验证聊天、连续流式与结构化生成，并可恢复站点默认。
 - 基于实际回答的点评、动态追问、可配置模拟面试与逐题复盘。
 - 指定范围、难度和数量生成练习，逐题检查后保存到个人题库。
 - 维护者修订、审核、发布和恢复题库，内容更新无需重新部署前端。
 - 个人对话笔记编辑、题目笔记、收藏、自评、对话导出和备份。
 - 邀请账号、资源权限、CSRF、持久任务、幂等、取消和 tokens 额度。
-- IndexedDB 本地学习、账号隔离、离线题库和手动应用更新。
+- IndexedDB 本地学习、可选跨设备同步、冲突处理、离线题库和手动应用更新。
+- 一次性恢复码、同机加密备份、隔离恢复演练和维护页备份状态。
 
-前端为 Vue 3 + TypeScript，后端为 Fastify，生产数据库为 PostgreSQL。开发和集成测试使用 PGlite。服务端保存对话、生成题、发布、笔记和用量；学习进度自动跨设备同步尚未实现。
+前端为 Vue 3 + TypeScript，后端为 Fastify，生产数据库为 PostgreSQL。开发和集成测试使用 PGlite。服务端保存对话、生成题、发布、笔记和用量。部署者启用跨端同步后，用户可在学习记录页接入。
 
-本版保留全部 1011 道题及个人题库。最早旧版迁移包含一次学习记录重置，按独立标记只执行一次；本次通用化更新保留当前进度、笔记和个人题库。
+本版保留全部 1011 道题及个人题库。首次接入同步会保存本机备份，升级保留当前进度、笔记和个人题库。
+
+开源部署、首次管理员、同步开关和备份命令见[启动与维护指南](docs/open-source-setup.md)。功能入口及 60 例真实模型点评结果见[合并发布说明](docs/unified-release.md)。
 
 ## 本地运行
 
@@ -71,7 +74,8 @@ docs/                最新架构、设计、功能方案与运行说明
 
 前端入口为 `/quiz/`，API 为 `/quiz/api/v1/`。当前阿里云采用 Node.js 24、PostgreSQL 16 和 systemd，API 与 Worker 同进程运行。Caddy 优先代理 API，Nginx 提供静态前端；配置见 [原生部署说明](docs/native-deployment.md)。`Dockerfile.ai` 和 `compose.ai.yml` 保留为其他环境的容器部署方式，未在当前主机运行。
 
-本次改造位于 `app-rebuild-20261123` 分支，当前生产前后端均为 `66dd755`，公共题库为 `2026.12.04-general.1`。保留全部 1011 道题；对话记忆上线前已在服务器隔离数据库中验证，15 张原表的全部原有列逐行一致。[对话记忆](docs/conversation-memory.md)、[完整会话历史与检索](docs/history-search.md)、[独立 AI 会话导航](docs/ai-navigation.md)、[个人 AI 设置](docs/personal-ai-settings.md)、[通用面试准备](docs/generic-preparation.md)、[移动端认证修复](docs/mobile-auth-fix.md)、[AI 输入法兼容修复](docs/mobile-ime-check.md)、[首屏布局修复](docs/layout-fix.md)、[检索入口范围调整](docs/search-scope.md)、[AI 输入框回缩修复](docs/composer-resize-fix.md) 和 [连续输出](docs/live-streaming.md) 已上线；输入法文档单独记录实体 iPhone 系统语言键尚未验证的边界。
+工作分支为 `app-rebuild-20261123`。公网当前运行的提交和题库版本可直接查看[版本清单](https://112.74.52.169/quiz/release.json)。1011 道题、31 个专题、163 条追问链在本轮校验中全部保留。移动端回归使用 Chromium 和 WebKit，实体 iPhone 系统键盘语言键的验收范围见[输入法检查记录](docs/mobile-ime-check.md)。
+
 
 - [架构说明](docs/architecture.md)
 - [设计说明](docs/design.md)

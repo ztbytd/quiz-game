@@ -703,8 +703,24 @@ async function updatesAndLegacy(page, state, width) {
     (value) => value === "",
     "The accepted message clears the composer",
   );
-  await page.getByRole("button", { name: "加载更早消息", exact: true }).click();
   const transcript = page.locator(".ai-transcript");
+  const firstBefore = await transcript
+    .locator("article[data-message-id]")
+    .first()
+    .getAttribute("data-message-id");
+  await transcript.evaluate((el) => {
+    el.scrollTop = 0;
+    el.dispatchEvent(new Event("scroll"));
+  });
+  await until(
+    () =>
+      transcript
+        .locator("article[data-message-id]")
+        .first()
+        .getAttribute("data-message-id"),
+    (id) => !!id && id !== firstBefore,
+    "Scrolling to the top prepends an earlier page before reading history",
+  );
   await transcript.evaluate((el) => {
     el.scrollTop = 150;
     el.dispatchEvent(new Event("scroll"));

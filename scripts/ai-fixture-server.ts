@@ -1,4 +1,5 @@
 // Integration test provider: never selected by the application entry point.
+import { setTimeout as delay } from "node:timers/promises";
 import { database } from "../server/db.ts";
 import { createApp } from "../server/app.ts";
 const db = await database(undefined, ":memory:");
@@ -122,7 +123,12 @@ const { app } = await createApp({
     const text =
       "幂等是同一个请求执行多次，产生的业务结果与执行一次保持一致。\n\n例如合并上传文件时，我会用文件标识和上传批次建立唯一任务，再通过服务端的原子状态变化取得执行权。重复请求返回已有任务状态，避免反复生成文件。\n\n如果执行过程中失败，还需要记录可恢复状态，并防止已经过期的旧任务覆盖新结果。";
     await options.delta?.(text.slice(0, 22));
-    await new Promise((r) => setTimeout(r, 300));
+    const holdForCancel = messages
+      .at(-1)
+      ?.content.includes("fixture-wait-for-cancel");
+    await delay(holdForCancel ? 15000 : 300, undefined, {
+      signal: options.signal,
+    });
     await options.delta?.(text);
     return { text, tokens: 300 };
   },
