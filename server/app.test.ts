@@ -301,7 +301,10 @@ test("empty assessment is rejected before reserving tokens or invoking a model",
 
 test("revision uses the selected persisted answer and old issues, scopes access and replays once", async () => {
   const c = (
-    await request("POST", "/conversations", { answer: "旧的会话草稿" })
+    await request("POST", "/conversations", {
+      questionId: "oral:loop:0",
+      answer: "旧的会话草稿",
+    })
   ).json();
   const path = `/conversations/${c.id}`;
   const original = "暂时只在前端禁用按钮。";
@@ -355,6 +358,33 @@ test("revision uses the selected persisted answer and old issues, scopes access 
   await processOne();
   assert.equal(calls, before + 1);
   assert.equal(latestAssessmentInput.actualAnswer, answer);
+  const lookup = (
+    value: string,
+    version = c.context.question.version,
+    questionId = "oral:loop:0",
+  ) =>
+    request("POST", "/assessments/lookup", {
+      questionId,
+      version,
+      answer: value,
+    });
+  for (const [value, expected] of [
+    [answer, run.id],
+    [original, message.runId],
+  ]) {
+    const match = (await lookup(value)).json().match;
+    assert.equal(match.runId, expected);
+    assert.equal(match.status, "succeeded");
+    assert.equal(match.conversationId, c.id);
+    assert.ok(match.messageId);
+  }
+  assert.equal(
+    (await lookup(answer, c.context.question.version + 1)).json().match,
+    null,
+  );
+  assert.equal((await lookup(answer, 1, "oral:loop:1")).json().match, null);
+  assert.equal((await lookup("另一份作答")).json().match, null);
+  assert.equal(calls, before + 1);
   const result = (await request("GET", path)).json().messages.at(-1).result;
   assert.deepEqual(result.progress, [
     {

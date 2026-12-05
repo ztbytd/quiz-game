@@ -83,6 +83,32 @@ export const useAiStore = defineStore("ai", () => {
   const active = computed(
     () => !!run.value && ["queued", "running"].includes(run.value.status),
   );
+  const resultReadPending = ref(false);
+  let readingResult = false;
+  async function recoverResult() {
+    const latest = run.value;
+    if (
+      !resultReadPending.value ||
+      readingResult ||
+      !latest?.conversation_id ||
+      latest.conversation_id !== current.value?.id
+    )
+      return;
+    const version = subscriptionVersion;
+    readingResult = true;
+    try {
+      const data = await readConversation(latest.conversation_id);
+      if (version !== subscriptionVersion || run.value?.id !== latest.id)
+        return;
+      mergeLatestWindow(data);
+      resultReadPending.value = false;
+      error.value = "";
+    } catch (cause) {
+      if (version === subscriptionVersion) report(cause);
+    } finally {
+      if (version === subscriptionVersion) readingResult = false;
+    }
+  }
   const memoryActive = computed(
     () =>
       memoryRun.value?.conversation_id === current.value?.id &&
@@ -199,6 +225,7 @@ export const useAiStore = defineStore("ai", () => {
     poll = undefined;
   }
   function closeSubscription() {
+    resultReadPending.value = readingResult = false;
     subscriptionVersion++;
     unsubscribe?.();
     unsubscribe = undefined;
@@ -720,7 +747,17 @@ export const useAiStore = defineStore("ai", () => {
         value.conversation_id &&
         current.value?.id === value.conversation_id
       ) {
-        const data = await readConversation(value.conversation_id);
+        let data: MessagePage;
+        try {
+          data = await readConversation(value.conversation_id);
+        } catch (cause) {
+          if (version !== subscriptionVersion || run.value?.id !== value.id)
+            return;
+          if (value.kind !== "assess" || value.status !== "succeeded")
+            throw cause;
+          resultReadPending.value = true;
+          return;
+        }
         if (
           version !== subscriptionVersion ||
           run.value?.id !== value.id ||
@@ -1094,5 +1131,7 @@ export const useAiStore = defineStore("ai", () => {
     remove,
     stopSubscription,
     watchRun,
+    resultReadPending,
+    recoverResult,
   };
 });

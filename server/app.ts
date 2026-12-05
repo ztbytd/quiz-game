@@ -45,6 +45,7 @@ import { migrate } from "./db.ts";
 import { initializeContent, lockPublicContent } from "./content-upgrades.ts";
 import { createStructuredReader, jsonRepairPrompt } from "./structured.ts";
 import type { Complete, ProviderConfig, StreamEvidence } from "./provider.ts";
+import { ProviderError } from "./provider.ts";
 import { createAiSettings, AiSettingsError } from "./ai-settings.ts";
 import {
   createConversationHistory,
@@ -544,6 +545,28 @@ export async function createApp(options: AppOptions) {
         )
       ).rows,
     };
+  });
+  app.post(prefix + "/assessments/lookup", async (req: any) => {
+    const input = z
+      .object({
+        questionId: z.string().min(1).max(160),
+        version: z.number().int().positive(),
+        answer: z.string().min(1).max(12000),
+      })
+      .parse(req.body);
+    const match = (
+      await db.query(
+        `SELECT r.conversation_id AS "conversationId", r.status, r.error, r.id AS "runId",
+              (SELECT m.id FROM messages m WHERE m.conversation_id=r.conversation_id AND m.run_id=r.id AND m.role='assistant' LIMIT 1) AS "messageId"
+       FROM runs r JOIN conversations c ON c.id=r.conversation_id AND c.owner=r.owner
+       WHERE r.owner=$1 AND r.kind='assess' AND c.context->'question'->>'id'=$2
+         AND COALESCE((c.context->'question'->>'version')::int,1)=$3
+         AND r.input->'context'->>'answer'=$4
+       ORDER BY CASE WHEN r.status='succeeded' THEN 0 WHEN r.status IN ('queued','running') THEN 1 ELSE 2 END,r.created_at DESC,r.id DESC LIMIT 1`,
+        [req.user.id, input.questionId, input.version, input.answer],
+      )
+    ).rows[0];
+    return { match: match ?? null };
   });
   app.get(prefix + "/conversations/:id/messages", async (req: any) =>
     history.messages(req.user.id, req.params.id, req.query),
@@ -2041,6 +2064,9 @@ export async function createApp(options: AppOptions) {
               JSON.stringify({
                 ...(text !== undefined ? { text } : {}),
                 ...(e instanceof MemoryError ? { errorCode: e.code } : {}),
+                ...(e instanceof ProviderError
+                  ? { providerFailure: e.evidence }
+                  : {}),
               }),
             ],
           );

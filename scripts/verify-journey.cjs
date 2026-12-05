@@ -401,9 +401,25 @@ function errorsFor(p) {
           .getByRole("button", { name: "点评回答", exact: true })
           .click();
         await page.getByRole("dialog", { name: "题目 AI 助手" }).waitFor();
+        const detailsPattern =
+          /\/api\/v1\/conversations\/[^/?]+(?:\/messages)?(?:\?.*)?$/;
+        const dropCompletedRead = async (route) => {
+          if (route.request().method() !== "GET") return route.fallback();
+          const response = await route.fetch();
+          if ((await response.json()).messages?.some((m) => m.result))
+            return route.abort();
+          return route.fulfill({ response });
+        };
+        if (!live) await page.route(detailsPattern, dropCompletedRead);
         await page
           .getByRole("button", { name: "发送消息", exact: true })
           .click();
+        if (!live) {
+          const read = page.getByRole("button", { name: "读取已保存的点评" });
+          await read.waitFor();
+          await page.unroute(detailsPattern, dropCompletedRead);
+          await read.click();
+        }
         await waitReply(1);
         assert.equal(await page.locator(".ai-assessment").count(), 1);
         content.push({
@@ -429,6 +445,41 @@ function errorsFor(p) {
           await page.locator("#response").inputValue(),
           /不能把一次 JSON.parse/,
         );
+        const submits = [];
+        const countRequests = (req) => {
+          if (
+            req.method() === "POST" &&
+            /\/conversations(?:\/[^/]+\/messages)?$/.test(
+              new URL(req.url()).pathname,
+            )
+          )
+            submits.push(req.url());
+        };
+        page.on("request", countRequests);
+        try {
+          await page.reload();
+          await page.route(
+            "**/api/v1/assessments/lookup",
+            (route) => route.abort(),
+            { times: 1 },
+          );
+          await page
+            .getByRole("button", { name: "点评回答", exact: true })
+            .click();
+          await page.getByRole("button", { name: "重新查找点评" }).click();
+          await page.locator(".ai-assessment").waitFor();
+          assert.equal(await page.locator(".ai-assessment").count(), 1);
+          assert.equal(
+            await page
+              .getByRole("textbox", { name: "给 AI 发送消息" })
+              .inputValue(),
+            "",
+          );
+          assert.deepEqual(submits, []);
+          await page.keyboard.press("Escape");
+        } finally {
+          page.off("request", countRequests);
+        }
       },
     );
     await step("AI assessment identifies a clear technical error", async () => {

@@ -38,6 +38,12 @@ const checkSchema = z.object({
   quote: z.string(),
   reason: z.string().trim().min(1),
   sameChangeAs: z.number().int().positive().nullish(),
+  keep: z
+    .object({
+      quote: z.string().trim().min(1),
+      comment: z.string().trim().min(1),
+    })
+    .nullish(),
 });
 const reviewSchema = z.object({
   checks: z.array(checkSchema).min(1).max(5),
@@ -73,7 +79,7 @@ export function presentAssessment(
   const canonical: number[] = [];
   for (const [
     index,
-    { task, judgment, quote, reason, sameChangeAs },
+    { task, judgment, quote, reason, sameChangeAs, keep },
   ] of checks.entries()) {
     if (
       judgment === "未作答"
@@ -83,6 +89,17 @@ export function presentAssessment(
       throw new Error("点评引用与实际回答不一致，请重新检查");
     }
     const outcome = outcomes[judgment];
+    if (keep) {
+      if (
+        judgment !== "错误断言" ||
+        !actualAnswer.includes(keep.quote) ||
+        keep.quote.includes(quote) ||
+        quote.includes(keep.quote)
+      )
+        throw new Error("保留部分须引用作答中不同于错误原因的原文");
+      if (!result.covered.some((item) => item.quote === keep.quote))
+        result.covered.push(keep);
+    }
     if (sameChangeAs != null) {
       const primary = checks[sameChangeAs - 1];
       if (
@@ -106,7 +123,7 @@ export function presentAssessment(
         point: task,
         reason: quote ? "「" + quote + "」" + reason : reason,
       });
-    } else {
+    } else if (!result.covered.some((item) => item.quote === quote)) {
       result.covered.push({ quote, comment: reason });
     }
   }

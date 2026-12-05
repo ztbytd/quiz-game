@@ -733,6 +733,57 @@ function spoken(
 }
 export const spokenCases = [
   spoken(
+    "promise-throw",
+    c(
+      "incorrect",
+      "throw",
+      "Promise.then 的成功回调直接 throw，返回的新 promise 会怎样，为什么？",
+      "会拒绝，因为 throw 把原来的 promise 改成失败了。",
+      "回调抛错会拒绝 then 返回的新 promise，原 promise 的已定状态不变。",
+      "promises",
+      [["原", "原先", "原来"]],
+    ),
+    { count: 1, recognized: ["会拒绝"] },
+  ),
+  spoken(
+    "filter-empty",
+    c(
+      "incorrect",
+      "empty-filter",
+      "没有任何元素满足条件，filter 返回什么，为什么？",
+      "我会拿到空数组，原因是它把原数组全删光了。",
+      "filter 产生新的数组；没有元素通过时结果为空，并未删除原数组元素。",
+      "arrays",
+      [["原数组", "源数组", "原来的数组"]],
+    ),
+    { count: 1, recognized: ["空数组"] },
+  ),
+  spoken(
+    "map-count",
+    c(
+      "correct",
+      "map-calls",
+      "数组只有两个普通数字，调用一次 map(x => x * 2)，这个回调执行几次？",
+      "它一个数进一次嘛，这里就两次。",
+      "两个元素分别调用回调一次，总共两次。",
+      "arrays",
+    ),
+    { count: 0 },
+  ),
+  spoken(
+    "promise-race",
+    c(
+      "incorrect",
+      "race",
+      "两个 promise 参加 Promise.race，其中一个先拒绝，返回的 promise 会怎样，另一个会怎样？",
+      "先拒绝就跟着拒绝了。另一个会被 race 自动取消。",
+      "race 采用先落定的结果。另一项不会被自动取消。",
+      "promises",
+      [["取消", "继续", "停止"]],
+    ),
+    { count: 1, recognized: ["跟着拒绝"] },
+  ),
+  spoken(
     "order",
     c(
       "correct",

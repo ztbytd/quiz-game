@@ -5,6 +5,7 @@ import {
   presentAssessment,
 } from "../../server/assessment.ts";
 import type { Complete } from "../../server/provider.ts";
+import { ProviderError } from "../../server/provider.ts";
 import {
   assessmentCases,
   ASSESSMENT_SET_VERSION,
@@ -219,6 +220,7 @@ export interface EvaluationEntry {
   rawOutput?: string;
   checked?: CheckedAssessment;
   error?: string;
+  providerFailure?: ProviderError["evidence"];
 }
 export interface EvaluationReport {
   setVersion: string;
@@ -377,6 +379,8 @@ export async function evaluateAssessments(options: {
         };
       }
     } catch (error: any) {
+      if (error instanceof ProviderError)
+        entry.providerFailure = error.evidence;
       // Unknown transport outcomes can already be billed. Charge the full reserve
       // and stop, rather than issuing a replacement or continuing behind a failure.
       const rejected = error?.upstreamRejected === true;

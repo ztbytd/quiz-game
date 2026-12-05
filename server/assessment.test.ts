@@ -98,6 +98,26 @@ test("choice context and the latest verbatim answer are sent as task data", () =
     input,
   );
 });
+test("recognizes the actual correct conclusion while correcting the quoted cause", () => {
+  const check = {
+    task: "因果",
+    judgment: "错误断言",
+    quote: "因为变量变成空的",
+    reason: "问题出在索引",
+    keep: { quote: "会丢掉末项", comment: "边界结果正确" },
+  };
+  const answer = "会丢掉末项，因为变量变成空的。";
+  const result = presentAssessment({ ...example, checks: [check] }, answer);
+  assert.deepEqual(result.covered, [check.keep]);
+  assert.equal(result.improvements.length, 1);
+  for (const quote of ["没有说过", check.quote])
+    assert.throws(() =>
+      presentAssessment(
+        { ...example, checks: [{ ...check, keep: { ...check.keep, quote } }] },
+        answer,
+      ),
+    );
+});
 
 test("one correction can cover two judgments, while two independent gaps remain distinct", () => {
   const missing = { judgment: "未作答", quote: "", reason: "补上对应操作" };

@@ -295,10 +295,10 @@ test("completed usage is recorded, missing usage is conservative, and cancellati
 });
 
 test("spoken holdout detects duplicate fixes, swallowed independent gaps and ignored correct clauses", () => {
-  assert.equal(spokenCases.length, 8);
+  assert.equal(spokenCases.length, 12);
   assert.equal(
     new Set([...assessmentCases, ...spokenCases].map((i) => i.question)).size,
-    68,
+    72,
   );
   const two = spokenCases.find((i) => i.id === "spoken-two-http")!;
   const value = oracle(two);

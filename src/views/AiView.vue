@@ -394,13 +394,75 @@ const draftKey = computed(() => {
   }
   return prefix + (isInterview.value ? "interview:new" : "new");
 });
+const assessmentRequest =
+  "请点评我对当前题目的回答，指出已答到的要点和具体遗漏。";
 function initialDraft() {
   if (props.quote) return "请结合当前题目，解释我引用的这段内容。";
-  if (nextAction.value === "assess")
-    return "请点评我对当前题目的回答，指出已答到的要点和具体遗漏。";
+  if (nextAction.value === "assess") return assessmentRequest;
   if (isInterview.value && !ai.current)
     return "请开始前端工程师岗位的模拟面试，先问一道主问题，再根据我的回答追问。";
   return "";
+}
+type AssessmentMatch = {
+  conversationId: string;
+  messageId?: string;
+  runId: string;
+  status: string;
+  error?: string;
+};
+const lookupError = ref("");
+const lookingUp = ref(false);
+const recoveredMatch = ref<AssessmentMatch>();
+watch(
+  () => ai.user?.id,
+  () => {
+    recoveredMatch.value = undefined;
+    lookupError.value = "";
+  },
+);
+async function recoverPracticeAssessment() {
+  if (
+    !props.embedded ||
+    props.initialAction !== "assess" ||
+    !props.question ||
+    !props.answerText ||
+    !ai.user ||
+    lookingUp.value
+  )
+    return;
+  const owner = ai.user.id;
+  lookupError.value = "";
+  lookingUp.value = true;
+  try {
+    const { match } = await api<{ match: AssessmentMatch | null }>(
+      "/assessments/lookup",
+      {
+        method: "POST",
+        body: {
+          questionId: props.question.id,
+          version: props.question.version || 1,
+          answer: props.answerText,
+        },
+      },
+    );
+    if (disposed || ai.user?.id !== owner || !match) return;
+    await openMessageView(match.conversationId, match.messageId || undefined);
+    if (disposed || ai.user?.id !== owner) return;
+    if (ai.current?.id !== match.conversationId)
+      throw new Error("暂时无法读取原会话");
+    recoveredMatch.value = match;
+    nextAction.value = "chat";
+    if (text.value === assessmentRequest) text.value = "";
+  } catch (error) {
+    if (!disposed && owner === ai.user?.id)
+      lookupError.value = (error as Error).message;
+  } finally {
+    lookingUp.value = false;
+  }
+}
+function reconnect() {
+  if (lookupError.value) void recoverPracticeAssessment();
+  if (ai.resultReadPending) void ai.recoverResult();
 }
 function restoreDraft() {
   text.value = localStorage.getItem(draftKey.value) ?? initialDraft();
@@ -704,6 +766,7 @@ async function login(event: Event) {
   if (ai.user) {
     password.value = "";
     invitation.value = "";
+    await recoverPracticeAssessment();
     passwordVisible.value = false;
     if (route.params.id && String(route.params.id) !== ai.current?.id)
       await openMessageView(
@@ -794,6 +857,7 @@ function composerBlur(event: FocusEvent) {
   });
 }
 onMounted(async () => {
+  window.addEventListener("online", reconnect);
   document.addEventListener("pointerdown", closeAccountOutside);
   historyTarget.value =
     !props.embedded && !!document.getElementById("ai-history-slot");
@@ -807,6 +871,8 @@ onMounted(async () => {
     );
   if (disposed) return;
   if (!route.params.id) ai.newChat();
+  await recoverPracticeAssessment();
+  if (disposed) return;
   if (props.embedded && ai.user && !props.quote && !props.initialAction) {
     const previous = ai.conversations.find(
       (c) =>
@@ -820,6 +886,7 @@ onMounted(async () => {
   ready.value = true;
 });
 onBeforeUnmount(() => {
+  window.removeEventListener("online", reconnect);
   document.removeEventListener("pointerdown", closeAccountOutside);
   disposed = true;
   messageViewRequest++;
@@ -1207,7 +1274,10 @@ onBeforeUnmount(() => {
     </Teleport>
     <div
       v-if="
-        !ready || ai.checking || (ai.busy && !ai.current && !!route.params.id)
+        !ready ||
+        lookingUp ||
+        ai.checking ||
+        (ai.busy && !ai.current && !!route.params.id)
       "
       class="ai-loading"
       role="status"
@@ -1311,6 +1381,12 @@ onBeforeUnmount(() => {
           >继续浏览题库</RouterLink
         >
       </form>
+    </div>
+    <div v-else-if="lookupError" class="ai-loading" role="alert">
+      <p>暂时无法查找这份作答的点评。{{ lookupError }}</p>
+      <button class="button button-small" @click="recoverPracticeAssessment">
+        重新查找点评
+      </button>
     </div>
     <template v-else>
       <div ref="transcript" class="ai-transcript" @scroll.passive="onScroll">
@@ -1541,6 +1617,29 @@ onBeforeUnmount(() => {
             <span></span
             >{{ ai.run?.status === "queued" ? "正在等待回复" : "正在整理回答" }}
           </div>
+          <div v-if="ai.resultReadPending" class="ai-run-notice" role="status">
+            点评已完成，正在等待读取已保存的结果。
+            <button
+              type="button"
+              class="button button-small"
+              @click="ai.recoverResult()"
+            >
+              读取已保存的点评
+            </button>
+          </div>
+          <p
+            v-if="
+              recoveredMatch &&
+              recoveredMatch.runId !== ai.run?.id &&
+              ['outcome_unknown', 'failed', 'canceled'].includes(
+                recoveredMatch.status,
+              )
+            "
+            class="ai-run-notice"
+            role="status"
+          >
+            上次点评未完成。{{ recoveredMatch.error }}
+          </p>
           <p
             v-if="
               !ai.hasNewerMessages &&
@@ -1553,7 +1652,10 @@ onBeforeUnmount(() => {
             {{
               ai.run.status === "canceled"
                 ? "已停止回复，已接收的内容保留在这里。"
-                : ai.run.error || "回复未完成，请稍后重试。"
+                : ai.run.status === "outcome_unknown" &&
+                    ai.run.kind === "assess"
+                  ? "本次点评结果未确认，用量待核实。" + (ai.run.error || "")
+                  : ai.run.error || "回复未完成，请稍后重试。"
             }}
           </p>
           <div
@@ -1659,7 +1761,16 @@ onBeforeUnmount(() => {
               <RouterLink to="/generate"
                 ><AppIcon name="experiment" :size="17" />生成练习</RouterLink
               ><button
-                v-if="contextQuestion && !isInterview"
+                v-if="
+                  contextQuestion &&
+                  !isInterview &&
+                  !(
+                    embedded &&
+                    initialAction === 'assess' &&
+                    (recoveredMatch?.status === 'succeeded' ||
+                      ai.messages.some((m) => m.result))
+                  )
+                "
                 :disabled="
                   ai.active || ai.memoryActive || ai.sending || !linkedAnswer
                 "

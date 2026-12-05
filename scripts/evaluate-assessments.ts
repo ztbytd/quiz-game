@@ -111,7 +111,7 @@ if (values["--list"]) {
     maxCalls,
     tokenBudget,
     cases,
-    setVersion: values["--spoken"] ? "spoken-8-v1" : undefined,
+    setVersion: values["--spoken"] ? "spoken-12-v2" : undefined,
     signal: signal.signal,
     checkpoint: (value) => {
       const temporary = output + ".tmp";

@@ -1,6 +1,69 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { provider } from "./provider.ts";
+import { provider, ProviderError } from "./provider.ts";
+test("DONE completes without waiting for the transport to close; a final unterminated line is read at EOF", async () => {
+  for (const open of [true, false]) {
+    const run = provider({
+      baseUrl: "https://example.test/v1",
+      model: "fixture",
+      apiKey: "fixture",
+      request: async () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(
+                new TextEncoder().encode(
+                  'data: {"choices":[{"delta":{"content":"完整"}}],"usage":{"total_tokens":19}}\n\ndata: [DONE]' +
+                    (open ? "\n\n" : ""),
+                ),
+              );
+              if (!open) controller.close();
+            },
+          }),
+        ),
+    });
+    assert.deepEqual(
+      await run([], { signal: AbortSignal.timeout(1000), maxTokens: 100 }),
+      { text: "完整", tokens: 19 },
+    );
+  }
+});
+test("records only sanitized upstream failure stage, counts and known transport code", async () => {
+  const invoke = (request: () => Promise<Response>) =>
+    provider({
+      baseUrl: "https://example.test/v1",
+      model: "x",
+      apiKey: "fixture",
+      request,
+    })([], { maxTokens: 100, signal: AbortSignal.timeout(500) });
+  await assert.rejects(
+    () =>
+      invoke(async () => {
+        throw new Error("private", {
+          cause: { code: "ECONNRESET", private: "secret" },
+        });
+      }),
+    (e) =>
+      e instanceof ProviderError &&
+      e.evidence.stage === "connection" &&
+      e.evidence.code === "ECONNRESET" &&
+      !JSON.stringify(e).includes("secret"),
+  );
+  await assert.rejects(
+    () =>
+      invoke(
+        async () =>
+          new Response(
+            'data: {"choices":[{"delta":{"content":"partial"}}]}\n\n',
+          ),
+      ),
+    (e) =>
+      e instanceof ProviderError &&
+      e.evidence.stage === "stream" &&
+      e.evidence.chunks === 1 &&
+      e.evidence.reason === "interrupted",
+  );
+});
 test("structured output is received through SSE across arbitrary chunk boundaries", async (t) => {
   let body: any;
   const stream =
