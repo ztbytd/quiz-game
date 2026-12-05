@@ -98,3 +98,46 @@ test("choice context and the latest verbatim answer are sent as task data", () =
     input,
   );
 });
+
+test("one correction can cover two judgments, while two independent gaps remain distinct", () => {
+  const missing = { judgment: "未作答", quote: "", reason: "补上对应操作" };
+  const checks = [
+    { ...missing, task: "解释筛选" },
+    { ...missing, task: "与映射对比", sameChangeAs: 1 },
+    { ...missing, task: "解释累积" },
+  ];
+  const prior = [
+    { point: "数组筛选", reason: "需要说明条件" },
+    { point: "累积器", reason: "遗漏归约" },
+  ];
+  const review = presentAssessment(
+    { ...example, checks, previousCheckMap: [2, 3] },
+    actual,
+    prior,
+  );
+  assert.deepEqual(
+    review.improvements.map((x) => x.point),
+    ["解释筛选", "解释累积"],
+  );
+  assert.deepEqual(
+    review.progress?.map((x) => [x.currentPoint, x.resolved]),
+    [
+      ["解释筛选", false],
+      ["解释累积", false],
+    ],
+  );
+  for (const previousCheckMap of [[1], [0, 1], [1, 4]])
+    assert.throws(() =>
+      presentAssessment(
+        { ...example, checks, previousCheckMap },
+        actual,
+        prior,
+      ),
+    );
+  assert.throws(() =>
+    presentAssessment(
+      { ...example, checks: [{ ...checks[0], sameChangeAs: 1 }] },
+      actual,
+    ),
+  );
+});

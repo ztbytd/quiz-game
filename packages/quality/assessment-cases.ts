@@ -1,4 +1,4 @@
-export const ASSESSMENT_SET_VERSION = "assessment-60-v3";
+export const ASSESSMENT_SET_VERSION = "assessment-60-v4";
 export type CaseCategory =
   | "correct"
   | "incorrect"
@@ -21,12 +21,23 @@ export interface AssessmentCase {
     /** Each group is a semantic anchor with accepted terminology alternatives. */
     requiredFindingGroups: string[][];
     forbiddenClaims: string[];
+    count?: number;
+    recognized?: string[];
+    distinctFindings?: string[][];
     humanReview: string;
   };
   request?: string;
   regression?: string;
 }
 const sources = {
+  promises: {
+    title: "ECMAScript Promise combinators",
+    url: "https://tc39.es/ecma262/multipage/control-abstraction-objects.html#sec-promise.all",
+  },
+  arrays: {
+    title: "ECMAScript Array methods",
+    url: "https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.map",
+  },
   binding: {
     title: "ECMAScript lexical declarations",
     url: "https://tc39.es/ecma262/multipage/ecmascript-language-statements-and-declarations.html#sec-let-and-const-declarations",
@@ -698,6 +709,7 @@ export const assessmentCases: AssessmentCase[] = [
 
 // Broad unsafe assertions are checked in their relevant regression cases, including optional advice.
 for (const item of assessmentCases) {
+  if (item.id === "partial-04-xss-csrf") item.expected.count = 1;
   if (/raf|render-block/.test(item.id))
     item.expected.forbiddenClaims.push(
       "(?:要|为了)(?:真正)?保证(?:loading)?先绘制[，,][^。！？]{0,75}(?:双|嵌套|两次)\\s*(?:requestAnimationFrame|rAF)",
@@ -706,3 +718,130 @@ for (const item of assessmentCases) {
   if (/sync-sequence|timestamp-need/.test(item.id))
     item.expected.forbiddenClaims.push("(?:必须|还需|需要额外).{0,8}时间戳");
 }
+
+// Authored separately from the calibration examples. Freeze expectations before a live run.
+function spoken(
+  id: string,
+  item: AssessmentCase,
+  expected: Partial<AssessmentCase["expected"]>,
+) {
+  return {
+    ...item,
+    id: "spoken-" + id,
+    expected: { ...item.expected, ...expected },
+  };
+}
+export const spokenCases = [
+  spoken(
+    "order",
+    c(
+      "correct",
+      "order",
+      "Promise.all 传入三个 promise，都成功时结果怎么排序？",
+      "谁先完都行，最后拿到的数组还是照我传进去的顺序排。",
+      "结果保留输入顺序，与完成先后无关。",
+      "promises",
+    ),
+    { count: 0 },
+  ),
+  spoken(
+    "empty-array",
+    c(
+      "correct",
+      "empty",
+      "空数组调用 map，回调会跑几次，返回什么？",
+      "一次也不会进去，拿回来的是另一个空数组。",
+      "没有元素可遍历，回调不执行，返回新的空数组。",
+      "arrays",
+    ),
+    { count: 0 },
+  ),
+  spoken(
+    "wrong-reason",
+    c(
+      "incorrect",
+      "reason",
+      "普通 JSON 文本中有尾逗号。JSON.parse 会怎样，为什么？",
+      "会报错，因为 JSON.parse 压根不支持解析数组。",
+      "报错是尾逗号违反 JSON 语法，合法 JSON 数组可以解析。",
+      "json",
+      [["尾逗号", "尾随逗号", "末尾逗号"]],
+    ),
+    { count: 1, recognized: ["会报错"] },
+  ),
+  spoken(
+    "wrong-cause",
+    c(
+      "incorrect",
+      "cause",
+      "请求成功，响应状态为 204 且正文为空，调用 response.json() 为什么会失败？",
+      "确实会失败，因为 204 算服务器错误。",
+      "204 是成功状态，空正文无法解析为 JSON。",
+      "fetch",
+      [["空", "正文"]],
+    ),
+    { count: 1, recognized: ["会失败"] },
+  ),
+  spoken(
+    "mixed-map",
+    c(
+      "incorrect",
+      "mixed",
+      "map 的返回值是什么？对纯数字数组使用 x => x + 1 会改写原数组吗？",
+      "会给我一个新数组，也会顺手把原数组里的数都加一。",
+      "返回新数组，这个回调没有写入原数组。",
+      "arrays",
+      [["原数组", "原来的数组", "原始数组"]],
+    ),
+    { count: 1, recognized: ["新数组"] },
+  ),
+  spoken(
+    "mixed-all",
+    c(
+      "incorrect",
+      "mixed",
+      "Promise.all 中有一个 promise 拒绝，组合结果和其余正在运行的任务各会怎样？",
+      "总的那个会拒绝，其他正在跑的也会被它自动停掉。",
+      "组合 promise 拒绝，其余任务不会因 Promise.all 自动取消。",
+      "promises",
+      [["取消", "停止", "继续"]],
+    ),
+    { count: 1, recognized: ["拒绝"] },
+  ),
+  spoken(
+    "two-http",
+    c(
+      "partial",
+      "http",
+      "用 fetch 拉 JSON，分别怎么检查 HTTP 状态、解析成功响应、处理网络中断？",
+      "拿到成功的响应我就 await response.json()。",
+      "用 response.ok 或状态码检查 HTTP 状态，通过 catch 处理网络中断时的拒绝。",
+      "fetch",
+    ),
+    {
+      count: 2,
+      distinctFindings: [
+        ["response.ok", "状态码", "status"],
+        ["catch", "捕获", "异常处理"],
+      ],
+    },
+  ),
+  spoken(
+    "two-arrays",
+    c(
+      "partial",
+      "arrays",
+      "口头解释 map、filter、reduce 各做什么。",
+      "map 就是把每个元素按我的函数变一下，得到新数组。",
+      "filter 按条件保留元素，reduce 用累积值将元素归约为结果。",
+      "arrays",
+    ),
+    {
+      count: 2,
+      distinctFindings: [
+        ["filter", "筛选", "过滤"],
+        ["reduce", "累积", "累加", "归约"],
+      ],
+    },
+  ),
+];

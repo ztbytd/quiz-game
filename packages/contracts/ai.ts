@@ -43,6 +43,18 @@ export const questionSchema = z
   });
 export type GeneratedQuestion = z.infer<typeof questionSchema>;
 export const assessmentSchema = z.object({
+  progress: z
+    .array(
+      z.object({
+        point: z.string(),
+        currentPoint: z.string(),
+        resolved: z.boolean(),
+        evidence: z.string(),
+        reason: z.string(),
+      }),
+    )
+    .max(3)
+    .optional(),
   covered: z.array(z.object({ quote: z.string(), comment: z.string() })).max(8),
   improvements: z
     .array(
@@ -129,6 +141,7 @@ export const conversationInput = z.object({
   interview: interviewOptionsSchema.optional(),
 });
 export const messageInput = z.object({
+  previousAssessmentId: z.string().uuid().optional(),
   text: z.string().min(1).max(16000),
   key: z.string().min(8).max(160),
   action: z.enum(["chat", "assess", "followup", "recap"]).default("chat"),

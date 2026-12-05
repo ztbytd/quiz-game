@@ -1,4 +1,8 @@
-import { buildAssessmentMessages, presentAssessment } from "./assessment.ts";
+import {
+  buildAssessmentMessages,
+  presentAssessment,
+  previousAssessmentPoints,
+} from "./assessment.ts";
 import Fastify from "fastify";
 import { normalizeQuestion } from "./generated-question.ts";
 import {
@@ -752,6 +756,37 @@ export async function createApp(options: AppOptions) {
         .catch(() => {});
     }
   }
+  async function assessmentSource(
+    owner: string,
+    conversation: string,
+    message: string,
+  ) {
+    const row = (
+      await db.query(
+        `SELECT m.result, r.input->'context'->>'answer' AS answer
+       FROM messages m JOIN runs r ON r.id=m.run_id AND r.conversation_id=m.conversation_id
+       WHERE m.id=$1 AND m.conversation_id=$2 AND r.owner=$3 AND m.role='assistant'
+         AND r.kind='assess' AND r.status='succeeded'`,
+        [message, conversation, owner],
+      )
+    ).rows[0];
+    if (!row?.answer || !row.result) fail(404, "未找到这次点评的作答");
+    return {
+      answer: row.answer as string,
+      points: previousAssessmentPoints(row.result),
+    };
+  }
+  app.get(
+    prefix + "/conversations/:id/assessments/:messageId",
+    async (req: any) => {
+      const source = await assessmentSource(
+        req.user.id,
+        req.params.id,
+        req.params.messageId,
+      );
+      return { answer: source.answer };
+    },
+  );
   app.post(prefix + "/conversations/:id/messages", async (req: any) => {
     const c = await ownConversation(req.user.id, req.params.id);
     const b = messageInput.parse(req.body);
@@ -768,11 +803,19 @@ export async function createApp(options: AppOptions) {
         old.conversation_id !== c.id ||
         old.input.text !== b.text ||
         old.input.requestedAction !== b.action ||
-        old.input.finalAnswer !== b.answer
+        old.input.finalAnswer !== b.answer ||
+        old.input.previousAssessmentId !== b.previousAssessmentId
       )
         fail(409, "同一请求标识不能用于不同内容");
       return old;
     }
+    if (b.previousAssessmentId && (b.action !== "assess" || !b.answer?.trim()))
+      fail(400, "请先填写修改后的回答");
+    const prior = b.previousAssessmentId
+      ? await assessmentSource(req.user.id, c.id, b.previousAssessmentId)
+      : undefined;
+    if (prior && b.answer?.trim() === prior.answer.trim())
+      fail(400, "请修改回答后再提交");
     const turnCount = Number(
       (
         await db.query(
@@ -868,6 +911,8 @@ export async function createApp(options: AppOptions) {
         mode: c.mode,
         requestedAction: b.action,
         finalAnswer: b.answer,
+        previousAssessmentId: b.previousAssessmentId,
+        previousPoints: prior?.points,
         transcriptAnswer:
           c.mode === "interview" && (b.action === "recap" || autoFinish)
             ? autoFinish
@@ -1787,12 +1832,14 @@ export async function createApp(options: AppOptions) {
             if (!changed.rows.length) throw new Error("任务已经停止");
           }
           while (
+            run.kind !== "assess" &&
             !run.input.useMemory &&
             Buffer.byteLength(JSON.stringify(messages), "utf8") > 48000 &&
             messages.length > 2
           )
             messages.splice(1, 1);
           if (
+            run.kind !== "assess" &&
             !run.input.useMemory &&
             Buffer.byteLength(JSON.stringify(messages), "utf8") > 50000
           )
@@ -1825,12 +1872,22 @@ export async function createApp(options: AppOptions) {
                 correctAnswer: question?.correctAnswer,
               },
               actualAnswer: material.answer,
-              request: run.input.text,
+              request: run.input.previousAssessmentId
+                ? "点评本次改答，并对照上次的改进项。"
+                : run.input.text,
+              previousPoints: run.input.previousPoints,
             });
-            const result = await call(assessmentMessages, true, 2200);
+            const budget = run.input.previousAssessmentId ? 2800 : 2200;
+            if (
+              Buffer.byteLength(JSON.stringify(assessmentMessages), "utf8") >
+              50000
+            )
+              throw new Error("问题或关联材料过长，请缩短后再发送");
+            const result = await call(assessmentMessages, true, budget);
             const assessment = presentAssessment(
-              await readStructured(result.text, 2200),
+              await readStructured(result.text, budget),
               material.answer,
+              run.input.previousPoints,
             );
             output = { assessment, text: assessment.answer };
           } else {

@@ -462,10 +462,39 @@ function errorsFor(p) {
         kind: "assessment-incorrect",
         text: await page.locator(".ai-message-assistant").innerText(),
       });
+      if (!live) {
+        await page.getByRole("button", { name: "改答后再评" }).click();
+        const edit = page.getByRole("textbox", { name: "修改你的回答" });
+        assert.match(await edit.inputValue(), /自动在新线程/);
+        assert.ok(
+          await page.getByRole("button", { name: "提交改答" }).isDisabled(),
+        );
+        const revised =
+          "Promise 回调仍在主线程执行。同步解析需要完成才能让出线程，可用 Worker 执行独立计算。";
+        await edit.fill(revised);
+        await page.getByRole("button", { name: "收起", exact: true }).click();
+        await page.getByRole("button", { name: "改答后再评" }).click();
+        assert.equal(await edit.inputValue(), revised);
+        await page.getByRole("button", { name: "提交改答" }).click();
+        await waitReply(2);
+        const review = page.locator(".ai-assessment").last();
+        await review.getByRole("heading", { name: "与上次作答对比" }).waitFor();
+        assert.match(await review.innerText(), /已补上/);
+        assert.match(
+          await review.locator("blockquote").first().innerText(),
+          /Promise 回调仍在主线程/,
+        );
+        await noOverflow();
+      }
       await page.keyboard.press("Escape");
       await page
         .getByRole("dialog", { name: "题目 AI 助手" })
         .waitFor({ state: "hidden" });
+      if (!live)
+        assert.match(
+          await page.locator("#response").inputValue(),
+          /Promise 回调仍在主线程/,
+        );
     });
     await step(
       "generate, inspect, save and practice personal questions",

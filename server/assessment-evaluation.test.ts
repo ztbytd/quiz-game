@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   assessmentCases,
+  spokenCases,
   type AssessmentCase,
 } from "../packages/quality/assessment-cases.ts";
 import {
@@ -291,6 +292,49 @@ test("completed usage is recorded, missing usage is conservative, and cancellati
   assert.equal(report.entries[1]!.usageEstimated, true);
   assert.equal(report.consumedTokens, 30 + report.entries[1]!.reservedTokens);
   assert.equal(report.humanReviewRequired, true);
+});
+
+test("spoken holdout detects duplicate fixes, swallowed independent gaps and ignored correct clauses", () => {
+  assert.equal(spokenCases.length, 8);
+  assert.equal(
+    new Set([...assessmentCases, ...spokenCases].map((i) => i.question)).size,
+    68,
+  );
+  const two = spokenCases.find((i) => i.id === "spoken-two-http")!;
+  const value = oracle(two);
+  const finding = (reason: string) => ({
+    type: "遗漏" as const,
+    point: "建议",
+    reason,
+  });
+  value.improvements = [
+    finding("检查 response.ok 并 catch 网络异常"),
+    finding("优化措辞"),
+  ];
+  assert.ok(
+    checkAssessment(two, value).issues.some((i) => i.code === "MERGED_GAPS"),
+  );
+  value.improvements = [
+    finding("检查 response.ok"),
+    finding("用 catch 捕获网络失败"),
+  ];
+  assert.ok(checkAssessment(two, value).passed);
+  const mixed = spokenCases.find((i) => i.id === "spoken-mixed-map")!;
+  assert.ok(
+    checkAssessment(mixed, oracle(mixed)).issues.some(
+      (i) => i.code === "MISSING_CORRECT_PART",
+    ),
+  );
+  const comparison = assessmentCases.find(
+    (i) => i.id === "partial-04-xss-csrf",
+  )!;
+  const redundant = oracle(comparison);
+  redundant.improvements.push({ ...redundant.improvements[0]! });
+  assert.ok(
+    checkAssessment(comparison, redundant).issues.some(
+      (i) => i.code === "FINDING_COUNT",
+    ),
+  );
 });
 
 test("an in-flight reservation is checkpointed before a call and hard bounds reject invalid evaluation options", async () => {

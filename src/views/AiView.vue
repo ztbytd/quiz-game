@@ -14,6 +14,7 @@ import { useLearningStore } from "../stores/learning";
 import { questionById } from "../data/content";
 import AiMarkdown from "../components/AiMarkdown.vue";
 import AiInterviewReport from "../components/AiInterviewReport.vue";
+import AiAssessmentRevision from "../components/AiAssessmentRevision.vue";
 import AiHistoryStatus from "../components/AiHistoryStatus.vue";
 import AiMemoryPanel from "../components/AiMemoryPanel.vue";
 import AppIcon from "../components/AppIcon.vue";
@@ -21,6 +22,24 @@ import AppDialog from "../components/AppDialog.vue";
 import { useStreamText } from "../composables/useStreamText";
 import { api } from "../infrastructure/ai-client";
 import type { StudyQuestion } from "../domain/types";
+import type { Assessment } from "../../packages/contracts/ai";
+function currentImprovements(review: Assessment) {
+  const compared = new Set(review.progress?.map((item) => item.currentPoint));
+  return review.improvements.filter(
+    (item) => item.type !== "拓展" && !compared.has(item.point),
+  );
+}
+function currentCovered(review: Assessment) {
+  return review.covered.filter(
+    (item) =>
+      !review.progress?.some(
+        (comparison) =>
+          comparison.resolved &&
+          comparison.evidence === item.quote &&
+          comparison.reason === item.comment,
+      ),
+  );
+}
 const props = defineProps<{
   embedded?: boolean;
   question?: StudyQuestion;
@@ -28,7 +47,7 @@ const props = defineProps<{
   quote?: string;
   initialAction?: "chat" | "assess";
 }>();
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; revised: [answer: string] }>();
 const ai = useAiStore(),
   learning = useLearningStore(),
   route = useRoute(),
@@ -592,6 +611,11 @@ async function scrollEnd() {
     if (transcript.value && !newContent.value)
       transcript.value.scrollTop = transcript.value.scrollHeight;
   });
+}
+function revisionSubmitted(answer: string) {
+  if (props.embedded && props.question?.id === ai.current?.context.question?.id)
+    emit("revised", answer);
+  void scrollEnd();
 }
 function onScroll() {
   const el = transcript.value;
@@ -1388,26 +1412,42 @@ onBeforeUnmount(() => {
                 }}
               </div>
               <div v-if="message.result" class="ai-assessment">
-                <h3 v-if="message.result.covered.length">已经答到</h3>
+                <template v-if="message.result.progress">
+                  <h3>与上次作答对比</h3>
+                  <p v-if="!message.result.progress.length">
+                    上次点评没有必改项。
+                  </p>
+                  <div
+                    v-for="(item, index) in message.result.progress"
+                    :key="index"
+                    class="ai-improvement"
+                  >
+                    <span>{{ item.resolved ? "已补上" : "仍需练习" }}</span>
+                    <div>
+                      <strong>{{ item.point }}</strong>
+                      <blockquote v-if="item.evidence">
+                        {{ item.evidence }}
+                      </blockquote>
+                      <p>{{ item.reason }}</p>
+                    </div>
+                  </div>
+                </template>
+                <h3 v-if="currentCovered(message.result).length">已经答到</h3>
                 <div
-                  v-for="(point, index) in message.result.covered"
+                  v-for="(point, index) in currentCovered(message.result)"
                   :key="index"
                 >
                   <blockquote>{{ point.quote }}</blockquote>
                   <p>{{ point.comment }}</p>
                 </div>
-                <template
-                  v-if="
-                    message.result.improvements.some(
-                      (point) => point.type !== '拓展',
-                    )
-                  "
-                >
-                  <h3>需要改进</h3>
+                <template v-if="currentImprovements(message.result).length">
+                  <h3>
+                    {{
+                      message.result.progress ? "本次新增的改进项" : "需要改进"
+                    }}
+                  </h3>
                   <div
-                    v-for="point in message.result.improvements.filter(
-                      (point) => point.type !== '拓展',
-                    )"
+                    v-for="point in currentImprovements(message.result)"
                     :key="point.type + ':' + point.point"
                     class="ai-improvement"
                   >
@@ -1451,6 +1491,12 @@ onBeforeUnmount(() => {
                 <h3>可以这样回答</h3>
               </div>
               <AiMarkdown v-if="!message.report" :text="message.text" />
+              <AiAssessmentRevision
+                v-if="message.result && ai.current"
+                :conversation-id="ai.current.id"
+                :message-id="message.id"
+                @submitted="revisionSubmitted"
+              />
               <div class="ai-message-actions">
                 <button @click="copy(message.id, message.text)">
                   <AppIcon name="copy" :size="15" />{{

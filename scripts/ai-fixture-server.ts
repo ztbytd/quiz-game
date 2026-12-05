@@ -64,6 +64,9 @@ const { app } = await createApp({
       const negativeFixture = context.actualAnswer?.includes("自动在新线程");
       return {
         text: JSON.stringify({
+          ...(context.previousPoints
+            ? { previousCheckMap: context.previousPoints.map(() => 1) }
+            : {}),
           checks: [
             {
               task: negativeFixture ? "异步调度与线程" : "解释渲染推迟的原因",

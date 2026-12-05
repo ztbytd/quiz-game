@@ -57,14 +57,23 @@ const complete: Complete = async (messages, options) => {
     latestAssessmentInput = JSON.parse(messages.at(-1)!.content);
     assert.equal(messages.at(-1)!.role, "user");
     assert.equal(typeof latestAssessmentInput.actualAnswer, "string");
+    const missingKey =
+      latestAssessmentInput.actualAnswer === "暂时只在前端禁用按钮。";
     return {
       text: JSON.stringify({
+        ...(latestAssessmentInput.previousPoints
+          ? {
+              previousCheckMap: latestAssessmentInput.previousPoints.map(
+                () => 1,
+              ),
+            }
+          : {}),
         checks: [
           {
             task: "幂等标识",
-            judgment: "已完成",
-            quote: "数据库唯一键",
-            reason: "说明了幂等标识",
+            judgment: missingKey ? "未作答" : "已完成",
+            quote: missingKey ? "" : "数据库唯一键",
+            reason: missingKey ? "补充服务端唯一标识" : "说明了幂等标识",
           },
         ],
         answer:
@@ -288,6 +297,74 @@ test("empty assessment is rejected before reserving tokens or invoking a model",
       .rows.length,
     0,
   );
+});
+
+test("revision uses the selected persisted answer and old issues, scopes access and replays once", async () => {
+  const c = (
+    await request("POST", "/conversations", { answer: "旧的会话草稿" })
+  ).json();
+  const path = `/conversations/${c.id}`;
+  const original = "暂时只在前端禁用按钮。";
+  await request("POST", path + "/messages", {
+    text: "点评",
+    answer: original,
+    action: "assess",
+    key: "revision-initial",
+  });
+  await processOne();
+  const message = (await request("GET", path))
+    .json()
+    .messages.find((m: any) => m.result);
+  const source = "/assessments/" + message.id;
+  assert.equal((await request("GET", path + source)).json().answer, original);
+  const unrelated = (await request("POST", "/conversations", {})).json();
+  assert.equal(
+    (await request("GET", "/conversations/" + unrelated.id + source))
+      .statusCode,
+    404,
+  );
+  const answer = "我通过数据库唯一键防止同一业务被重复处理。";
+  const body = {
+    text: answer,
+    answer,
+    previousAssessmentId: message.id,
+    action: "assess",
+    key: "revision-retry-123",
+  };
+  assert.equal(
+    (await request("POST", path + "/messages", { ...body, answer: original }))
+      .statusCode,
+    400,
+  );
+  assert.equal(
+    (
+      await request(
+        "POST",
+        "/conversations/" + unrelated.id + "/messages",
+        body,
+      )
+    ).statusCode,
+    404,
+  );
+  const run = (await request("POST", path + "/messages", body)).json();
+  assert.equal(
+    (await request("POST", path + "/messages", body)).json().id,
+    run.id,
+  );
+  const before = calls;
+  await processOne();
+  assert.equal(calls, before + 1);
+  assert.equal(latestAssessmentInput.actualAnswer, answer);
+  const result = (await request("GET", path)).json().messages.at(-1).result;
+  assert.deepEqual(result.progress, [
+    {
+      point: "幂等标识",
+      currentPoint: "幂等标识",
+      resolved: true,
+      evidence: "数据库唯一键",
+      reason: "说明了幂等标识",
+    },
+  ]);
 });
 test("interview closes after recap and prevents accidental continuation", async () => {
   const c = (

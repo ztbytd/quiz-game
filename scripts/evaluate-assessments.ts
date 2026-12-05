@@ -4,7 +4,10 @@ import { resolve, dirname } from "node:path";
 import { createHash } from "node:crypto";
 import { provider } from "../server/provider.ts";
 import { tokenLimitField } from "../server/provider-defaults.ts";
-import { assessmentCases } from "../packages/quality/assessment-cases.ts";
+import {
+  assessmentCases,
+  spokenCases,
+} from "../packages/quality/assessment-cases.ts";
 import { evaluateAssessments } from "../packages/quality/assessment-evaluation.ts";
 
 const args = process.argv.slice(2),
@@ -15,12 +18,13 @@ const args = process.argv.slice(2),
     "--output",
     "--ids",
     "--list",
+    "--spoken",
   ]),
   values: Record<string, string> = {};
 for (let index = 0; index < args.length; index++) {
   const flag = args[index]!;
   if (!allowed.has(flag)) throw new Error("Unknown evaluation flag");
-  if (flag === "--live" || flag === "--list") {
+  if (flag === "--live" || flag === "--list" || flag === "--spoken") {
     values[flag] = "true";
     continue;
   }
@@ -29,9 +33,9 @@ for (let index = 0; index < args.length; index++) {
     throw new Error("Missing evaluation flag value");
   values[flag] = value;
 }
+const suite = values["--spoken"] ? spokenCases : assessmentCases;
 if (values["--list"]) {
-  for (const item of assessmentCases)
-    console.log(`${item.id}\t${item.question}`);
+  for (const item of suite) console.log(`${item.id}\t${item.question}`);
 } else {
   if (values["--live"] !== "true" || !values["--token-budget"])
     throw new Error(
@@ -50,8 +54,8 @@ if (values["--list"]) {
     throw new Error("Use max-calls 1..60 and token-budget 1..1000000.");
   const selected = values["--ids"]?.split(","),
     cases = selected
-      ? assessmentCases.filter((item) => selected.includes(item.id))
-      : assessmentCases;
+      ? suite.filter((item) => selected.includes(item.id))
+      : suite;
   if (!cases.length || (selected && cases.length !== new Set(selected).size))
     throw new Error("Unknown or duplicate case IDs");
   const output = resolve(
@@ -107,6 +111,7 @@ if (values["--list"]) {
     maxCalls,
     tokenBudget,
     cases,
+    setVersion: values["--spoken"] ? "spoken-8-v1" : undefined,
     signal: signal.signal,
     checkpoint: (value) => {
       const temporary = output + ".tmp";

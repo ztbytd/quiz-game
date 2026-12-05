@@ -72,6 +72,44 @@ export function checkAssessment(
         detail: "covered.quote不是用户回答的逐字片段",
       });
   const necessary = value.improvements.filter((entry) => entry.type !== "拓展");
+  if (
+    item.expected.count !== undefined &&
+    necessary.length !== item.expected.count
+  )
+    issues.push({
+      code: "FINDING_COUNT",
+      detail: "必要建议数量与独立修改的数量不符",
+    });
+  if (
+    item.expected.recognized &&
+    !value.covered.some((c) =>
+      item.expected.recognized!.some((s) => c.quote.includes(s)),
+    )
+  )
+    issues.push({
+      code: "MISSING_CORRECT_PART",
+      detail: "未引用这段混合作答中正确的部分",
+    });
+  if (item.expected.distinctFindings) {
+    const texts = necessary.map((n) =>
+      (n.point + " " + n.reason).toLowerCase(),
+    );
+    const matches = (groups: string[][], remaining: string[]): boolean =>
+      !groups.length ||
+      remaining.some(
+        (text, i) =>
+          groups[0]!.some((anchor) => text.includes(anchor.toLowerCase())) &&
+          matches(
+            groups.slice(1),
+            remaining.filter((_, j) => j !== i),
+          ),
+      );
+    if (!matches(item.expected.distinctFindings, texts))
+      issues.push({
+        code: "MERGED_GAPS",
+        detail: "不同缺口需要分别给出可执行的建议",
+      });
+  }
   for (const entry of necessary)
     if (!item.expected.allowedNecessaryTypes.includes(entry.type))
       issues.push({
@@ -216,6 +254,7 @@ export async function evaluateAssessments(options: {
   tokenBudget: number;
   maxOutputTokens?: number;
   cases?: AssessmentCase[];
+  setVersion?: string;
   signal?: AbortSignal;
   checkpoint?: (report: EvaluationReport) => Promise<void> | void;
 }) {
@@ -241,7 +280,7 @@ export async function evaluateAssessments(options: {
   )
     throw new Error("At most 60 distinct cases can be evaluated");
   const report: EvaluationReport = {
-    setVersion: ASSESSMENT_SET_VERSION,
+    setVersion: options.setVersion ?? ASSESSMENT_SET_VERSION,
     promptVersion: PROMPT_VERSION,
     model: options.model,
     configurationId: options.configurationId,

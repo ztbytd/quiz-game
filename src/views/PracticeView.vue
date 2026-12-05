@@ -210,8 +210,8 @@ function build() {
   }
   missing.value = !session.value;
   if (session.value) {
-    session.value.questionIds = session.value.questionIds.filter((id) =>
-      questionById.has(id) || !!session.value?.questionSnapshots?.[id],
+    session.value.questionIds = session.value.questionIds.filter(
+      (id) => questionById.has(id) || !!session.value?.questionSnapshots?.[id],
     );
     session.value.index = Math.min(
       session.value.index,
@@ -291,8 +291,11 @@ function pick(value: number | boolean) {
   persist();
 }
 function draft(event: Event) {
+  saveDraft((event.target as HTMLTextAreaElement).value);
+}
+function saveDraft(text: string) {
   if (!answer.value || !current.value) return;
-  answer.value.text = (event.target as HTMLTextAreaElement).value;
+  answer.value.text = text;
   store.setDraft(current.value.id, answer.value.text);
   persist();
 }
@@ -810,6 +813,7 @@ function sourceLabel(question: StudyQuestion) {
             "
             :quote="aiQuote"
             :initial-action="aiAction"
+            @revised="current.kind === 'oral' && saveDraft($event)"
             @close="closeAi"
           />
         </aside>

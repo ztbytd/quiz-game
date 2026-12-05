@@ -862,6 +862,7 @@ export const useAiStore = defineStore("ai", () => {
     } = {},
     action = "chat",
     finalAnswer?: string,
+    previousAssessmentId?: string,
   ) {
     if (
       !text.trim() ||
@@ -884,7 +885,12 @@ export const useAiStore = defineStore("ai", () => {
       if (view !== viewVersion) return;
       const answer =
         finalAnswer ?? (action === "assess" ? context.answer : undefined);
-      const signature = JSON.stringify({ text, action, answer });
+      const signature = JSON.stringify({
+        text,
+        action,
+        answer,
+        previousAssessmentId,
+      });
       const storageKey = `zhixu-ai-pending:${user.value?.id}:${c.id}`;
       let cached: { key: string; signature: string } | undefined;
       try {
@@ -903,6 +909,7 @@ export const useAiStore = defineStore("ai", () => {
           key: pendingKey,
           action,
           answer,
+          previousAssessmentId,
         },
       });
       if (view !== viewVersion) return;
