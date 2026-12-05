@@ -21,6 +21,7 @@ import type {
   Candidate,
   InterviewOptions,
 } from "../../packages/contracts/ai";
+import type { ConversationMemory } from "../../packages/contracts/memory";
 import {
   mergeConversationPages,
   mergeMessagePages,
@@ -45,6 +46,9 @@ export const useAiStore = defineStore("ai", () => {
     busy = ref(false);
   const historySupported = ref(false),
     memorySupported = ref(false),
+    backupStatusSupported = ref(false),
+    automaticMemorySupported = ref(false),
+    automaticMemoryNotice = ref(""),
     memoryRun = ref<RunSnapshot>(),
     memoryConnectionError = ref(false),
     historyLoading = ref(false),
@@ -80,8 +84,10 @@ export const useAiStore = defineStore("ai", () => {
     () => !!run.value && ["queued", "running"].includes(run.value.status),
   );
   const memoryActive = computed(
-    () => memoryRun.value?.conversation_id === current.value?.id &&
-      !!memoryRun.value && ["queued", "running"].includes(memoryRun.value.status),
+    () =>
+      memoryRun.value?.conversation_id === current.value?.id &&
+      !!memoryRun.value &&
+      ["queued", "running"].includes(memoryRun.value.status),
   );
   let memoryUnsubscribe: (() => void) | undefined,
     memoryPoll: ReturnType<typeof setInterval> | undefined,
@@ -93,42 +99,84 @@ export const useAiStore = defineStore("ai", () => {
     if (memoryPoll) clearInterval(memoryPoll);
     memoryPoll = undefined;
     memoryConnectionError.value = false;
-    if (clear) memoryRun.value = undefined;
+    if (clear) {
+      memoryRun.value = undefined;
+      automaticMemoryNotice.value = "";
+    }
   }
   function watchMemoryRun(value: RunSnapshot) {
-    if (!memorySupported.value || value.kind !== "memory" ||
-      value.conversation_id !== current.value?.id) return;
+    if (
+      !memorySupported.value ||
+      value.kind !== "memory" ||
+      value.conversation_id !== current.value?.id
+    )
+      return;
     if (!new RunStreamCursor(value.id).snapshot(memoryRun.value, value)) return;
-    if (memoryRun.value?.id === value.id && memoryRun.value.status === value.status &&
-      ["queued", "running"].includes(value.status)) return;
+    if (
+      memoryRun.value?.id === value.id &&
+      memoryRun.value.status === value.status &&
+      ["queued", "running"].includes(value.status)
+    )
+      return;
     closeMemorySubscription();
     memoryRun.value = value;
+    if (
+      !["queued", "running"].includes(value.status) &&
+      automaticMemoryNotice.value
+    )
+      automaticMemoryNotice.value = [
+        "failed",
+        "outcome_unknown",
+        "canceled",
+      ].includes(value.status)
+        ? value.error || "自动整理未完成，可查看对话记忆。"
+        : "";
     if (!["queued", "running"].includes(value.status)) return;
-    const version = memoryWatchVersion, owner = user.value?.id;
+    const version = memoryWatchVersion,
+      owner = user.value?.id;
     const cursor = new RunStreamCursor(value.id);
     cursor.snapshot(undefined, value);
-    const valid = () => version === memoryWatchVersion && owner === user.value?.id &&
-      memoryRun.value?.id === value.id && current.value?.id === value.conversation_id;
+    const valid = () =>
+      version === memoryWatchVersion &&
+      owner === user.value?.id &&
+      memoryRun.value?.id === value.id &&
+      current.value?.id === value.conversation_id;
     const accept = (snapshot: RunSnapshot) => {
       if (!valid() || !cursor.snapshot(memoryRun.value, snapshot)) return;
       memoryRun.value = snapshot;
+      if (
+        !["queued", "running"].includes(snapshot.status) &&
+        automaticMemoryNotice.value
+      )
+        automaticMemoryNotice.value = [
+          "failed",
+          "outcome_unknown",
+          "canceled",
+        ].includes(snapshot.status)
+          ? snapshot.error || "自动整理未完成，可查看对话记忆。"
+          : "";
       memoryConnectionError.value = false;
       if (!["queued", "running"].includes(snapshot.status)) {
         closeMemorySubscription();
-        void api<typeof usage.value>("/usage").then((budget) => {
-          if (owner === user.value?.id) usage.value = budget;
-        }).catch(() => {});
+        void api<typeof usage.value>("/usage")
+          .then((budget) => {
+            if (owner === user.value?.id) usage.value = budget;
+          })
+          .catch(() => {});
       }
     };
     const recover = () => {
       if (!valid()) return;
       memoryConnectionError.value = true;
-      if (!memoryPoll) memoryPoll = setInterval(() => {
-        if (!valid()) return;
-        void api<RunSnapshot>(`/runs/${value.id}`).then(accept).catch(() => {
-          if (valid()) memoryConnectionError.value = true;
-        });
-      }, 1800);
+      if (!memoryPoll)
+        memoryPoll = setInterval(() => {
+          if (!valid()) return;
+          void api<RunSnapshot>(`/runs/${value.id}`)
+            .then(accept)
+            .catch(() => {
+              if (valid()) memoryConnectionError.value = true;
+            });
+        }, 1800);
     };
     memoryUnsubscribe = subscribeRun(value.id, accept, recover, {
       delta: () => {},
@@ -326,9 +374,23 @@ export const useAiStore = defineStore("ai", () => {
     user.value = me.user;
     enabled.value = me.enabled;
     historySupported.value = supported;
+    backupStatusSupported.value = me.capabilities?.backupStatus === 1;
     const supportsMemory = me.capabilities?.conversationMemory === 1;
     if (!supportsMemory) closeMemorySubscription(true);
     memorySupported.value = supportsMemory;
+    automaticMemorySupported.value = me.capabilities?.automaticMemory === 1;
+  }
+  function configureLearningSync(me: Identity) {
+    const learning = useLearningStore();
+    void learning
+      .configureSync(me.user.id, me.capabilities?.learningSync === 1)
+      .catch((cause) => {
+        if (learning.accountId === me.user.id)
+          learning.syncError =
+            cause instanceof Error
+              ? cause.message
+              : "同步暂未连接，可在学习记录中重试。";
+      });
   }
   let initPromise: Promise<void> | undefined;
   function init() {
@@ -345,6 +407,7 @@ export const useAiStore = defineStore("ai", () => {
       applyIdentity(me);
       await Promise.all([refresh(), syncPersonal(me.user.id)]);
       await useLearningStore().switchAccount(me.user.id);
+      configureLearningSync(me);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         if (useLearningStore().accountId)
@@ -353,6 +416,7 @@ export const useAiStore = defineStore("ai", () => {
         user.value = undefined;
         resetHistory();
         historySupported.value = false;
+        backupStatusSupported.value = false;
         memorySupported.value = false;
         newChat();
       } else report(e);
@@ -387,6 +451,7 @@ export const useAiStore = defineStore("ai", () => {
       await clearPersonal(useLearningStore().accountId || "guest", false);
       await Promise.all([refresh(), syncPersonal(me.user.id)]);
       await useLearningStore().switchAccount(me.user.id);
+      configureLearningSync(me);
     } catch (e) {
       report(e);
     } finally {
@@ -405,6 +470,7 @@ export const useAiStore = defineStore("ai", () => {
     messages.value = [];
     resetHistory();
     historySupported.value = false;
+    backupStatusSupported.value = false;
     memorySupported.value = false;
     run.value = undefined;
     candidates.value = [];
@@ -494,7 +560,9 @@ export const useAiStore = defineStore("ai", () => {
       conversationUnavailable.value = false;
       run.value = undefined;
       // Runs arrive newest first; a successful reply supersedes older failures.
-      const latest: AiRun | undefined = data.runs.find((item) => item.kind !== "memory");
+      const latest: AiRun | undefined = data.runs.find(
+        (item) => item.kind !== "memory",
+      );
       const latestMemory = data.runs.find((item) => item.kind === "memory");
       if (latestMemory) watchMemoryRun(latestMemory);
       if (
@@ -660,10 +728,48 @@ export const useAiStore = defineStore("ai", () => {
         )
           return;
         mergeLatestWindow(data);
+        const memory = data.runs.find((item) => item.kind === "memory");
+        if (memory) watchMemoryRun(memory);
       }
       if (version !== subscriptionVersion || run.value?.id !== value.id) return;
       await refresh();
       if (["generate", "check"].includes(value.kind)) await loadQuestions();
+      if (
+        value.kind === "chat" &&
+        value.status === "succeeded" &&
+        value.conversation_id &&
+        automaticMemorySupported.value
+      )
+        void observeAutomatic(value.conversation_id);
+    }
+  }
+  async function observeAutomatic(conversationId: string) {
+    const owner = user.value?.id,
+      view = viewVersion;
+    for (const delay of [0, 500, 1000]) {
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      if (
+        owner !== user.value?.id ||
+        view !== viewVersion ||
+        current.value?.id !== conversationId
+      )
+        return;
+      try {
+        const memory = await api<ConversationMemory>(
+          `/conversations/${encodeURIComponent(conversationId)}/memory`,
+        );
+        if (
+          owner !== user.value?.id ||
+          view !== viewVersion ||
+          current.value?.id !== conversationId
+        )
+          return;
+        automaticMemoryNotice.value = memory.automaticNotice || "";
+        if (memory.latestRun) watchMemoryRun(memory.latestRun);
+        if (!memory.autoEnabled || memoryActive.value) return;
+      } catch {
+        return;
+      }
     }
   }
   function watchRun(value: RunSnapshot) {
@@ -940,6 +1046,8 @@ export const useAiStore = defineStore("ai", () => {
     busy,
     active,
     memorySupported,
+    backupStatusSupported,
+    automaticMemoryNotice,
     memoryRun,
     memoryActive,
     memoryConnectionError,

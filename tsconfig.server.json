@@ -1,5 +1,15 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "types": ["node"], "lib": ["ES2022", "DOM"] },
-  "include": ["server/**/*.ts", "packages/**/*.ts", "scripts/verify-memory-live.ts"]
+  "include": [
+    "server/**/*.ts",
+    "packages/**/*.ts",
+    "scripts/verify-memory-live.ts",
+    "scripts/encrypted-backup.ts",
+    "scripts/evaluate-assessments.ts",
+    "scripts/run-managed-backup.ts",
+    "scripts/issue-recovery-code.ts",
+    "scripts/verify-postgres.ts",
+    "scripts/learning-transfer-tables.ts"
+  ]
 }

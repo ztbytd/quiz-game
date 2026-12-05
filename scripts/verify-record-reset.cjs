@@ -18,7 +18,8 @@ const base = process.env.BASE_URL || "http://127.0.0.1:4176/quiz/";
   };
   const chrome =
     process.env.CHROME_PATH ||
-    "C:/Program Files/Google/Chrome/Application/chrome.exe";
+    ((await fs.stat("C:/Program Files/Google/Chrome/Application/chrome.exe").catch(() => null))
+      ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : undefined);
   const browser = await chromium.launch({
     headless: true,
     executablePath: chrome,
@@ -125,11 +126,11 @@ const base = process.env.BASE_URL || "http://127.0.0.1:4176/quiz/";
         personal,
       };
     });
-    assert.equal(state.marker, "done");
-    assert.equal(state.journal, null);
-    assert.equal(state.old, null);
-    assert.ok(!state.names.includes("interview-workbench-v2"));
-    assert.ok(!state.names.includes("interview-workbench-v2-old-account"));
+    assert.equal(state.marker, null, "This release must not rerun the retired reset");
+    assert.equal(JSON.parse(state.journal).progress.xp, 999);
+    assert.equal(JSON.parse(state.old).xp, 999);
+    assert.ok(state.names.includes("interview-workbench-v2"));
+    assert.ok(state.names.includes("interview-workbench-v2-old-account"));
     assert.deepEqual(state.publicBank, bank);
     assert.deepEqual(state.personal, [personal]);
     await page.goto(base + "#/profile");
@@ -166,7 +167,7 @@ const base = process.env.BASE_URL || "http://127.0.0.1:4176/quiz/";
     );
     console.log(
       JSON.stringify({
-        oldRecordsDeleted: true,
+        retiredRecordsPreserved: true,
         publicQuestions: bank.questions.length,
         personalQuestionsPreserved: true,
         newRecordsSurviveReload: true,

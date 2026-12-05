@@ -1,10 +1,12 @@
 [Unit]
-Description=Back up Zhixu PostgreSQL database
+Description=Encrypt and verify the Zhixu PostgreSQL backup
 After=postgresql.service
 Requires=postgresql.service
 
 [Service]
 Type=oneshot
+EnvironmentFile=/etc/zhixu/quiz.env
+TimeoutStartSec=15min
 ExecStart=/bin/sh /opt/zhixu/current/deploy/backup-postgres.sh
 UMask=0077
 PrivateTmp=true

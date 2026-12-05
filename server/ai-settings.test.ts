@@ -36,6 +36,29 @@ const standardOptions = {
   providerFactory: factory,
 };
 const main = await createApp(standardOptions);
+// Internal provider-unit checks are deliberately separate from the retired HTTP route.
+const settingsUnit = createAiSettings({
+  db,
+  complete: factory(siteConfig),
+  defaultConfig: siteConfig,
+  encryptionKey,
+  dailyTokens: 1_000_000,
+  providerFactory: factory,
+});
+async function testDraft(
+  client: { id: string },
+  input: unknown,
+  expected = 200,
+) {
+  try {
+    const result = await settingsUnit.test(client.id, input);
+    assert.equal(expected, 200);
+    return result as any;
+  } catch (error: any) {
+    assert.equal(error.statusCode, expected);
+    return { error: error.message };
+  }
+}
 let base = "";
 const password = "fake-learner-password-123";
 const storedPassword = passwordHash(password);
@@ -151,6 +174,8 @@ test("real HTTP settings require authentication, origin and CSRF, while learners
     configurationAvailable: true,
     allowPrivateUrls: false,
     enabled: true,
+    discoveryAvailable: true,
+    capabilityChecksAvailable: true,
   });
   assert.equal((await request(client, "GET", "/me")).enabled, true);
   assert.equal(JSON.stringify(status).includes(siteConfig.apiKey), false);
@@ -191,13 +216,7 @@ test("learner settings are encrypted, owner isolated, masked, and empty keys kee
     { ...personal("no-key"), apiKey: "" },
     400,
   );
-  await request(
-    b,
-    "POST",
-    "/ai-settings/test",
-    { ...personal("no-key"), apiKey: "" },
-    400,
-  );
+  await testDraft(b, { ...personal("no-key"), apiKey: "" }, 400);
   await request(
     a,
     "PUT",
@@ -218,12 +237,12 @@ test("learner settings are encrypted, owner isolated, masked, and empty keys kee
     encrypted.api_key_cipher,
     "each write uses a fresh GCM nonce",
   );
-  await request(a, "POST", "/ai-settings/test", {
+  await testDraft(a, {
     baseUrl: changed.base_url,
     model: "model-a-next",
   });
   assert.equal(calls.at(-1)!.key, keyA);
-  await request(b, "POST", "/ai-settings/test", {
+  await testDraft(b, {
     baseUrl: "https://personal.example/v1",
     model: "model-b",
   });
@@ -238,33 +257,39 @@ test("learner settings are encrypted, owner isolated, masked, and empty keys kee
 test("draft connection tests do not save, never borrow the site key, and return safe errors", async () => {
   const client = await learner();
   const draft = personal("draft-model", "fake-draft-key-secret");
-  const result = await request(client, "POST", "/ai-settings/test", draft);
+  const result = await testDraft(client, draft);
   assert.equal(result.ok, true);
   assert.equal(result.model, draft.model);
   assert.equal(typeof result.latencyMs, "number");
   assert.equal(calls.at(-1)!.key, draft.apiKey);
   assert.equal(await row(client), undefined);
   assert.equal((await request(client, "GET", "/ai-settings")).source, "site");
-  await request(
-    client,
-    "POST",
-    "/ai-settings/test",
-    { ...draft, apiKey: "" },
-    400,
-  );
+  await testDraft(client, { ...draft, apiKey: "" }, 400);
   behaviors.set("broken-test", async () => {
     throw new Error("upstream payload fake-draft-key-secret");
   });
-  const failed = await request(
+  const failed = await testDraft(
     client,
-    "POST",
-    "/ai-settings/test",
     { ...draft, model: "broken-test" },
     502,
   );
   assert.equal(failed.error, "连接测试失败，请检查接口地址、模型和 Key");
   assert.equal(JSON.stringify(failed).includes(draft.apiKey), false);
   assert.equal(JSON.stringify(failed).includes("upstream payload"), false);
+});
+test("retired HTTP connection testing returns 410 and cannot invoke an unmetered model", async () => {
+  const client = await learner(),
+    before = calls.length;
+  const response = await request(
+    client,
+    "POST",
+    "/ai-settings/test",
+    personal("retired-draft", "synthetic-retired-key"),
+    410,
+  );
+  assert.equal(response.code, "LEGACY_TEST_REPLACED");
+  assert.equal(calls.length, before);
+  assert.equal(await row(client), undefined);
 });
 
 test("connection tests have a 20 second deadline and sanitized timeout feedback", async (t) => {
@@ -287,13 +312,7 @@ test("connection tests have a 20 second deadline and sanitized timeout feedback"
     });
     return { text: "unreachable", tokens: 0 };
   });
-  const result = await request(
-    client,
-    "POST",
-    "/ai-settings/test",
-    personal("timeout-test"),
-    502,
-  );
+  const result = await testDraft(client, personal("timeout-test"), 502);
   assert.equal(result.error, "连接测试超时，请检查接口地址后重试");
   assert.deepEqual(durations, [20_000]);
   assert.equal(await row(client), undefined);
@@ -490,13 +509,7 @@ test("GCM owner binding and the stable encryption key prevent silent reuse or fa
   assert.equal(failed.enabled, false);
   assert.match(failed.message, /密钥无法读取/);
   assert.equal((await request(b, "GET", "/me")).enabled, false);
-  await request(
-    b,
-    "POST",
-    "/ai-settings/test",
-    { ...personal("aad-b"), apiKey: "" },
-    503,
-  );
+  await testDraft(b, { ...personal("aad-b"), apiKey: "" }, 503);
   await request(
     b,
     "PUT",
@@ -548,7 +561,7 @@ test("concurrent saves keep the new key and schema migration preserves existing 
     }),
   ]);
   const saved = await row(client);
-  await request(client, "POST", "/ai-settings/test", {
+  await testDraft(client, {
     baseUrl: saved.base_url,
     model: saved.model,
   });

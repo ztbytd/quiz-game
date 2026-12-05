@@ -5,6 +5,7 @@ import { useAiStore } from "../stores/ai";
 import { bank, syncContent } from "../data/content";
 import type { Candidate } from "../../packages/contracts/ai";
 import AppDialog from "../components/AppDialog.vue";
+import BackupStatusCard from "../components/BackupStatusCard.vue";
 const ai = useAiStore(),
   items = ref<Candidate[]>([]),
   error = ref(""),
@@ -83,8 +84,9 @@ onMounted(async () => {
       </div>
     </header>
     <p v-if="ai.user?.role !== 'admin'">需要维护账号登录。</p>
-    <template v-else
-      ><div class="panel admin-toolbar">
+    <template v-else>
+      <BackupStatusCard v-if="ai.backupStatusSupported" />
+      <div class="panel admin-toolbar">
         <label
           >审核说明<input
             v-model="reason"

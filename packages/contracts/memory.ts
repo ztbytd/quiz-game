@@ -24,6 +24,8 @@ export interface ConversationMemory {
   conversationId: string;
   version: number;
   enabled: boolean;
+  autoEnabled?: boolean;
+  automaticNotice?: string | null;
   fixedBackground: string;
   summary: MemorySummary | null;
   summaryOrigin: "model" | "user" | null;
@@ -37,6 +39,7 @@ export interface ConversationMemory {
 export interface MemoryUpdate {
   version: number;
   enabled?: boolean;
+  autoEnabled?: boolean;
   fixedBackground?: string;
   summary?: MemorySummary | null;
 }

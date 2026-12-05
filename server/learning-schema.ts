@@ -1,0 +1,20 @@
+import type { Sql } from "./db.ts";
+
+/** Called inside the existing schema migration transaction and migration lock. */
+export async function migrateLearning(tx: Sql) {
+  for (const sql of [
+    `CREATE TABLE IF NOT EXISTS learning_accounts (owner text PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,server_seq bigint NOT NULL DEFAULT 0,baseline_version integer NOT NULL DEFAULT 0,baseline_fingerprint text,baseline_device text,cursor_secret text NOT NULL DEFAULT md5(random()::text||clock_timestamp()::text),xp bigint NOT NULL DEFAULT 0,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now())`,
+    `CREATE TABLE IF NOT EXISTS learning_devices (owner text NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id text NOT NULL,baseline_version integer NOT NULL,enrolled_at timestamptz NOT NULL DEFAULT now(),last_seen_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(owner,device_id))`,
+    `CREATE TABLE IF NOT EXISTS learning_operations (owner text NOT NULL REFERENCES users(id) ON DELETE CASCADE,op_id text NOT NULL,device_id text NOT NULL,server_seq bigint NOT NULL,type text NOT NULL,entity_id text NOT NULL,input_hash text NOT NULL,operation jsonb NOT NULL,result jsonb NOT NULL,status text NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(owner,op_id),UNIQUE(owner,server_seq))`,
+    `CREATE TABLE IF NOT EXISTS learning_question_refs (owner text NOT NULL REFERENCES users(id) ON DELETE CASCADE,question_id text NOT NULL,question_version integer NOT NULL,snapshot jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(owner,question_id,question_version))`,
+    `CREATE TABLE IF NOT EXISTS learning_records (owner text NOT NULL REFERENCES users(id) ON DELETE CASCADE,question_id text NOT NULL,question_version integer NOT NULL,data jsonb NOT NULL,updated_seq bigint NOT NULL,PRIMARY KEY(owner,question_id))`,
+    `CREATE TABLE IF NOT EXISTS learning_fields (owner text NOT NULL REFERENCES users(id) ON DELETE CASCADE,field text NOT NULL,entity_id text NOT NULL,version integer NOT NULL,value jsonb NOT NULL,updated_seq bigint NOT NULL,PRIMARY KEY(owner,field,entity_id))`,
+    `CREATE TABLE IF NOT EXISTS learning_activity (owner text NOT NULL REFERENCES users(id) ON DELETE CASCADE,day date NOT NULL,count integer NOT NULL,PRIMARY KEY(owner,day))`,
+    `CREATE TABLE IF NOT EXISTS learning_attempts (owner text NOT NULL REFERENCES users(id) ON DELETE CASCADE,attempt_id text NOT NULL,question_id text NOT NULL,question_version integer NOT NULL,grade text NOT NULL,correct boolean,occurred_at timestamptz,accepted_at timestamptz NOT NULL,activity_day date NOT NULL,event_seq bigint NOT NULL,content_hash text NOT NULL,PRIMARY KEY(owner,attempt_id))`,
+    `CREATE TABLE IF NOT EXISTS learning_sessions (owner text NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_id text NOT NULL,data jsonb NOT NULL,content_hash text NOT NULL,completed_seq bigint NOT NULL,device_id text NOT NULL,PRIMARY KEY(owner,session_id))`,
+    `CREATE TABLE IF NOT EXISTS learning_device_sessions (owner text NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id text NOT NULL,version integer NOT NULL,data jsonb,updated_seq bigint NOT NULL,PRIMARY KEY(owner,device_id))`,
+    `CREATE TABLE IF NOT EXISTS learning_baseline_uploads (id text PRIMARY KEY,owner text NOT NULL REFERENCES users(id) ON DELETE CASCADE,op_id text NOT NULL,device_id text NOT NULL,input_hash text NOT NULL,fingerprint text NOT NULL,payload_hash text NOT NULL,total_bytes integer NOT NULL,chunk_count integer NOT NULL,received_bytes integer NOT NULL DEFAULT 0,status text NOT NULL DEFAULT 'uploading',source text NOT NULL,guest_consent boolean NOT NULL DEFAULT false,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now(),UNIQUE(owner,op_id))`,
+    `CREATE TABLE IF NOT EXISTS learning_baseline_chunks (upload_id text NOT NULL REFERENCES learning_baseline_uploads(id) ON DELETE CASCADE,chunk_index integer NOT NULL,text text NOT NULL,byte_count integer NOT NULL,hash text NOT NULL,PRIMARY KEY(upload_id,chunk_index))`,
+  ])
+    await tx.query(sql);
+}

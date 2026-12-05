@@ -211,7 +211,7 @@ function build() {
   missing.value = !session.value;
   if (session.value) {
     session.value.questionIds = session.value.questionIds.filter((id) =>
-      questionById.has(id),
+      questionById.has(id) || !!session.value?.questionSnapshots?.[id],
     );
     session.value.index = Math.min(
       session.value.index,

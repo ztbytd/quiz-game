@@ -66,18 +66,30 @@ const transcript = ref<HTMLElement>(),
   accountOpen = ref(false),
   historyTarget = ref(false);
 const ready = ref(false);
-const memoryConversationId = computed(() => !props.embedded && typeof route.params.id === "string"
-  ? route.params.id : ai.current?.id);
+const memoryConversationId = computed(() =>
+  !props.embedded && typeof route.params.id === "string"
+    ? route.params.id
+    : ai.current?.id,
+);
 const contextNotice = computed(() => {
   const message = ai.run?.output?.contextNotice?.message;
   return typeof message === "string" ? message : "";
 });
-watch([() => ai.user?.id, () => ai.current?.id], () => { memoryOpen.value = false; }, { flush: "sync" });
+watch(
+  [() => ai.user?.id, () => ai.current?.id],
+  () => {
+    memoryOpen.value = false;
+  },
+  { flush: "sync" },
+);
 async function openMemorySource(messageId: string) {
   const conversationId = ai.current?.id;
   if (!conversationId) return;
   memoryOpen.value = false;
-  if (props.embedded || (route.params.id === conversationId && route.query.message === messageId))
+  if (
+    props.embedded ||
+    (route.params.id === conversationId && route.query.message === messageId)
+  )
     await openMessageView(conversationId, messageId);
   else await openConversation(conversationId, messageId);
 }
@@ -816,8 +828,14 @@ onBeforeUnmount(() => {
         ai.current?.title || (isInterview ? "AI 模拟面试" : "AI")
       }}</strong>
       <div class="ai-header-actions">
-        <button v-if="ai.memorySupported && ai.current && ai.user" class="ai-memory-trigger"
-          aria-label="对话记忆" @click="openMemory"><AppIcon name="document" :size="17" /><span>记忆</span></button>
+        <button
+          v-if="ai.memorySupported && ai.current && ai.user"
+          class="ai-memory-trigger"
+          aria-label="对话记忆"
+          @click="openMemory"
+        >
+          <AppIcon name="document" :size="17" /><span>记忆</span>
+        </button>
         <RouterLink
           v-if="embedded && ai.current"
           :to="'/ai/' + ai.current.id"
@@ -1263,6 +1281,8 @@ onBeforeUnmount(() => {
           @click="toggleRegistration"
         >
           {{ registering ? "已有账号，去登录" : "使用邀请码注册" }}</button
+        ><RouterLink v-if="!registering" to="/recover" class="ai-auth-back"
+          >忘记密码</RouterLink
         ><RouterLink to="/library" class="ai-auth-back"
           >继续浏览题库</RouterLink
         >
@@ -1523,8 +1543,20 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <p v-if="ai.error" class="ai-error" role="alert">{{ ai.error }}</p>
-          <p v-if="contextNotice" class="ai-context-notice" role="status">{{ contextNotice }}</p>
-          <p v-if="ai.memoryActive" class="ai-context-notice" role="status">正在整理对话记忆。<button @click="openMemory">查看进度</button></p>
+          <p v-if="contextNotice" class="ai-context-notice" role="status">
+            {{ contextNotice }}
+          </p>
+          <p v-if="ai.memoryActive" class="ai-context-notice" role="status">
+            正在整理对话记忆。<button @click="openMemory">查看进度</button>
+          </p>
+          <p
+            v-else-if="ai.automaticMemoryNotice"
+            class="ai-context-notice"
+            role="status"
+          >
+            {{ ai.automaticMemoryNotice
+            }}<button @click="openMemory">查看对话记忆</button>
+          </p>
           <div
             class="ai-composer"
             @focusin="focusInput"
@@ -1579,7 +1611,9 @@ onBeforeUnmount(() => {
                 ><AppIcon name="experiment" :size="17" />生成练习</RouterLink
               ><button
                 v-if="contextQuestion && !isInterview"
-                :disabled="ai.active || ai.memoryActive || ai.sending || !linkedAnswer"
+                :disabled="
+                  ai.active || ai.memoryActive || ai.sending || !linkedAnswer
+                "
                 @click="
                   send(
                     'assess',
@@ -1634,9 +1668,14 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </template>
-    <AiMemoryPanel v-if="ai.memorySupported && ai.user && memoryConversationId"
-      :key="ai.user.id + ':' + memoryConversationId" v-model:open="memoryOpen"
-      :owner-id="ai.user.id" :conversation-id="memoryConversationId" @source="openMemorySource" />
+    <AiMemoryPanel
+      v-if="ai.memorySupported && ai.user && memoryConversationId"
+      :key="ai.user.id + ':' + memoryConversationId"
+      v-model:open="memoryOpen"
+      :owner-id="ai.user.id"
+      :conversation-id="memoryConversationId"
+      @source="openMemorySource"
+    />
     <AppDialog v-model:open="notesOpen" label="我的笔记">
       <aside class="ai-context-panel">
         <header>
@@ -1928,10 +1967,36 @@ onBeforeUnmount(() => {
   margin-left: auto;
   flex-shrink: 0;
 }
-.ai-memory-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: .8125rem; color: var(--primary); }
-.ai-memory-trigger:hover { background: #eaf0e6; }
-.ai-context-notice { margin: 0 0 8px; color: var(--muted); font-size: .8125rem; line-height: 1.5; }
-.ai-context-notice button { border: 0; background: transparent; color: var(--primary); font: inherit; padding: 4px; }
+.ai-memory-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--primary);
+}
+.ai-memory-trigger:hover {
+  background: #eaf0e6;
+}
+.ai-context-notice {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.ai-context-notice button {
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  padding: 4px;
+}
 .ai-header .icon-button {
   width: 38px;
   height: 38px;

@@ -89,6 +89,8 @@ function emptyMemory(owner, summary = null) {
     conversationId: cid(owner),
     version: 1,
     enabled: true,
+    autoEnabled: false,
+    automaticNotice: null,
     fixedBackground: "",
     summary,
     summaryOrigin: summary ? "model" : null,
@@ -550,6 +552,25 @@ async function backgroundOnly(page, state, width) {
   );
   assert.equal(state.calls.builds, 0);
   assert.equal(state.calls.estimates, 0);
+  const automatic = dialog.getByRole("checkbox", {
+    name: "自动整理记忆",
+    exact: true,
+  });
+  assert.equal(await automatic.isChecked(), false);
+  await automatic.check();
+  await until(
+    () => state.records.a.autoEnabled,
+    (value) => value === true,
+    "Automatic memory requires explicit consent",
+  );
+  await dialog.getByText(/实际输入达到预算的80%/).waitFor();
+  assert.equal(state.calls.builds, 0);
+  await automatic.uncheck();
+  await until(
+    () => state.records.a.autoEnabled,
+    (value) => value === false,
+    "Automation can be switched off without a model call",
+  );
   assert.equal(
     await dialog
       .getByRole("button", { name: "预估整理", exact: true })

@@ -1,0 +1,121 @@
+name: Verify application
+
+on:
+  push:
+    branches: [app-rebuild-20261123, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  application:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Content and types
+        run: |
+          npm run content:validate
+          npx vue-tsc --noEmit
+          npm run check:api
+      - name: Unit and API tests
+        run: |
+          npm test
+          npm run test:api
+      - name: Native runtime and publishable secret scan
+        run: |
+          node scripts/check-native.mjs
+          node scripts/check-secrets.mjs --self-test
+      - run: npm run build
+      - name: Install browser engines
+        run: npx playwright install --with-deps chromium webkit
+      - name: Clean installation without developer configuration
+        run: node scripts/verify-clean-start.mjs
+      - name: Browser regressions with synthetic APIs
+        shell: bash
+        env:
+          BASE_URL: http://127.0.0.1:4176/quiz/
+        run: |
+          mkdir -p test-results
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4176 --strictPort >test-results/ci-preview.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          node -e 'for(let i=0;i<100;i++){try{if((await fetch(process.env.BASE_URL)).ok)process.exit(0)}catch{}await new Promise(r=>setTimeout(r,100))}process.exit(1)' --input-type=module
+          for engine in chromium webkit; do
+            args=()
+            if [ "$engine" = webkit ]; then args+=(--webkit); fi
+            for suite in composer ime streaming history-search memory model-capabilities learning-sync recovery backup-status ai-navigation auth; do
+              node "scripts/verify-$suite.cjs" "${args[@]}"
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: application-verification
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            test-results/**/*.json
+            test-results/**/*.png
+            test-results/ci-preview.log
+            !test-results/clean-start/run-*/**
+
+  postgres16:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: zhixu_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d zhixu_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:ci-only-password@127.0.0.1:5432/zhixu_ci
+      TEST_DATABASE_URL: postgresql://postgres:ci-only-password@127.0.0.1:5432/zhixu_ci
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: ci-only-password
+      PGDATABASE: zhixu_ci
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: PostgreSQL 16 dump and restore tools
+        run: |
+          if [ ! -x /usr/lib/postgresql/16/bin/pg_dump ]; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client-16
+          fi
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+      - name: Real database migration and protocol checks
+        run: npm run test:postgres
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: postgres16-verification
+          retention-days: 7
+          if-no-files-found: ignore
+          path: test-results/postgres*.json

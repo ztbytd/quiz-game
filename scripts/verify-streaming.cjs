@@ -623,7 +623,8 @@ async function checkReader(page, fixture) {
       ? {
           executablePath:
             process.env.CHROME_PATH ||
-            "C:/Program Files/Google/Chrome/Application/chrome.exe",
+            (fs.existsSync("C:/Program Files/Google/Chrome/Application/chrome.exe")
+              ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : undefined),
         }
       : {}),
   });

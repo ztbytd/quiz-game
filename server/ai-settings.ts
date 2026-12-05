@@ -65,6 +65,8 @@ export interface AiSettingsStatus {
   allowPrivateUrls: boolean;
   enabled: boolean;
   message?: string;
+  discoveryAvailable?: boolean;
+  capabilityChecksAvailable?: boolean;
 }
 
 export function createAiSettings(options: SettingsOptions) {
@@ -167,7 +169,19 @@ export function createAiSettings(options: SettingsOptions) {
     return {
       fingerprint,
       model,
-      baseUrl,
+      baseUrl: (() => {
+        try {
+          const publicUrl = new URL(baseUrl);
+          publicUrl.username =
+            publicUrl.password =
+            publicUrl.search =
+            publicUrl.hash =
+              "";
+          return publicUrl.href.replace(/\/+$/, "");
+        } catch {
+          return defaultUrl;
+        }
+      })(),
       configured: !!row || !!options.complete,
     };
   }
@@ -233,6 +247,8 @@ export function createAiSettings(options: SettingsOptions) {
       configurationAvailable: available,
       allowPrivateUrls,
       enabled: usable && options.dailyTokens > 0,
+      discoveryAvailable: true,
+      capabilityChecksAvailable: true,
       ...(message ? { message } : {}),
     };
   }
@@ -315,11 +331,74 @@ export function createAiSettings(options: SettingsOptions) {
       );
     }
   }
+  const modelCache = new Map<string, { until: number; items: string[] }>();
+  async function models(owner: string, input?: unknown) {
+    const row = input ? undefined : await read(owner);
+    const selected = input
+      ? await draft(owner, input)
+      : row
+        ? config(row.base_url, row.model, decrypt(owner, row.api_key_cipher))
+        : options.defaultConfig
+          ? config(
+              options.defaultConfig.baseUrl,
+              options.defaultConfig.model,
+              options.defaultConfig.apiKey,
+            )
+          : undefined;
+    if (!selected) throw settingsError(503, "请先配置接口地址和 Key");
+    const cacheKey = createHash("sha256")
+      .update(JSON.stringify([owner, selected.baseUrl, selected.apiKey]))
+      .digest("hex");
+    const cached = modelCache.get(cacheKey);
+    if (cached && cached.until > Date.now())
+      return { items: cached.items, cached: true };
+    try {
+      const response = await personalProviderRequest(allowPrivateUrls)(
+        new URL(selected.baseUrl + "/models"),
+        {
+          method: "GET",
+          headers: { Authorization: "Bearer " + selected.apiKey },
+          signal: AbortSignal.timeout(15000),
+          redirect: "error",
+        },
+      );
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error();
+      }
+      const raw: any = await response.json();
+      if (!Array.isArray(raw.data)) throw new Error();
+      const items = [
+        ...new Set<string>(
+          raw.data
+            .map((item: any) => item?.id)
+            .filter(
+              (item: unknown): item is string =>
+                typeof item === "string" &&
+                item.trim().length > 0 &&
+                item.length <= 200 &&
+                !/[\u0000-\u001f\u007f]/.test(item),
+            ),
+        ),
+      ]
+        .slice(0, 500)
+        .sort();
+      if (modelCache.size > 100) modelCache.clear();
+      modelCache.set(cacheKey, { until: Date.now() + 5 * 60_000, items });
+      return { items, cached: false };
+    } catch {
+      throw settingsError(
+        502,
+        "该服务暂时无法读取模型列表，可继续手动填写模型名称。",
+      );
+    }
+  }
   return {
     status,
     save,
     clear,
     test,
+    models,
     resolve,
     describe,
     capture,

@@ -41,7 +41,22 @@
     "test:memory:live": "tsx scripts/verify-memory-live.ts",
     "test:layout": "node scripts/verify-layout.cjs",
     "test:layout:webkit": "node scripts/verify-layout.cjs --webkit",
-    "start:api": "node server/index.ts"
+    "start:api": "node server/index.ts",
+    "test:model-capabilities": "node scripts/verify-model-capabilities.cjs",
+    "test:model-capabilities:webkit": "node scripts/verify-model-capabilities.cjs --webkit",
+    "test:learning-sync": "node scripts/verify-learning-sync.cjs",
+    "test:learning-sync:webkit": "node scripts/verify-learning-sync.cjs --webkit",
+    "test:recovery": "node scripts/verify-recovery.cjs",
+    "test:recovery:webkit": "node scripts/verify-recovery.cjs --webkit",
+    "test:backup-status": "node scripts/verify-backup-status.cjs",
+    "test:backup-status:webkit": "node scripts/verify-backup-status.cjs --webkit",
+    "check:secrets": "node scripts/check-secrets.mjs --self-test",
+    "check:native": "node scripts/check-native.mjs",
+    "test:clean-start": "node scripts/verify-clean-start.mjs",
+    "test:postgres": "node scripts/verify-postgres.ts",
+    "backup:encrypted": "node scripts/encrypted-backup.ts",
+    "recovery:issue": "node scripts/issue-recovery-code.ts",
+    "evaluate:assessment": "node scripts/evaluate-assessments.ts"
   },
   "dependencies": {
     "@ant-design/icons-vue": "7.0.1",

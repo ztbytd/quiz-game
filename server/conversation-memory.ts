@@ -57,6 +57,7 @@ const updateSchema = z
   .object({
     version: versionSchema,
     enabled: z.boolean().optional(),
+    autoEnabled: z.boolean().optional(),
     fixedBackground: cleanText(8000).optional(),
     summary: memorySummarySchema.nullable().optional(),
   })
@@ -64,6 +65,7 @@ const updateSchema = z
   .refine(
     (value) =>
       value.enabled !== undefined ||
+      value.autoEnabled !== undefined ||
       value.fixedBackground !== undefined ||
       value.summary !== undefined,
     "请提供要修改的记忆内容",
@@ -119,6 +121,9 @@ interface MemoryRow {
   conversation_id: string;
   version: number;
   enabled: boolean;
+  auto_enabled: boolean;
+  auto_attempted_through: string | number;
+  auto_notice: string | null;
   fixed_background: string;
   summary: MemorySummary | null;
   summary_origin: "model" | "user" | null;
@@ -131,6 +136,7 @@ interface ProviderIdentity {
   configured: boolean;
 }
 interface Plan {
+  automatic?: boolean;
   promptVersion: string;
   estimateId: string;
   version: number;
@@ -340,6 +346,13 @@ export function createConversationMemory(options: {
       conversationId: conversation,
       version: row?.version || 0,
       enabled: row?.enabled ?? true,
+      autoEnabled: row?.auto_enabled ?? false,
+      automaticNotice:
+        latestRun?.input?.plan?.automatic &&
+        ["failed", "outcome_unknown", "canceled"].includes(latestRun.status)
+          ? latestRun.error ||
+            "自动整理未完成，当前回复和已有记忆已保留；可查看任务或手动整理。"
+          : row?.auto_notice || null,
       fixedBackground: row?.fixed_background || "",
       summary: row?.summary || null,
       summaryOrigin: row?.summary_origin || null,
@@ -387,8 +400,14 @@ export function createConversationMemory(options: {
               );
       }
       const version = row.version + 1;
+      if (next.autoEnabled && !(next.enabled ?? row.enabled))
+        throw new MemoryError(
+          400,
+          "MEMORY_DISABLED",
+          "请先启用对话记忆，再开启自动整理",
+        );
       await tx.query(
-        `UPDATE conversation_memories SET version=$2,enabled=$3,fixed_background=$4,summary=$5::jsonb,summary_origin=$6,covered_through=$7::bigint,updated_at=now() WHERE conversation_id=$1`,
+        `UPDATE conversation_memories SET version=$2,enabled=$3,fixed_background=$4,summary=$5::jsonb,summary_origin=$6,covered_through=$7::bigint,auto_enabled=$8,auto_notice=NULL,updated_at=now() WHERE conversation_id=$1`,
         [
           conversation,
           version,
@@ -401,6 +420,9 @@ export function createConversationMemory(options: {
               ? "user"
               : row.summary_origin,
           clear || next.summary === null ? "0" : String(row.covered_through),
+          clear || next.enabled === false
+            ? false
+            : (next.autoEnabled ?? row.auto_enabled ?? false),
         ],
       );
       await tx.query(
@@ -761,7 +783,7 @@ export function createConversationMemory(options: {
       throw sourceChanged();
     const version = current.version + 1;
     await tx.query(
-      "UPDATE conversation_memories SET version=$2,summary=$3::jsonb,summary_origin='model',covered_through=$4::bigint,updated_at=now() WHERE conversation_id=$1",
+      "UPDATE conversation_memories SET version=$2,summary=$3::jsonb,summary_origin='model',covered_through=$4::bigint,auto_notice=NULL,updated_at=now() WHERE conversation_id=$1",
       [
         run.conversation_id,
         version,
@@ -918,6 +940,113 @@ export function createConversationMemory(options: {
       },
     };
   }
+  async function recordAutomaticError(
+    owner: string,
+    conversation: string,
+    cause: unknown,
+  ) {
+    await own(db, owner, conversation);
+    const message =
+      cause instanceof MemoryError ||
+      (cause instanceof Error &&
+        [400, 409, 429, 503].includes((cause as any).statusCode))
+        ? (cause as Error).message
+        : "自动整理暂未启动，当前回复已保留，可稍后手动整理。";
+    await db.query(
+      "UPDATE conversation_memories SET auto_notice=$2 WHERE conversation_id=$1 AND auto_enabled=true",
+      [conversation, message.slice(0, 500)],
+    );
+  }
+  async function prepareAutomatic(
+    owner: string,
+    conversation: string,
+    notice?: ContextNotice,
+  ) {
+    await own(db, owner, conversation);
+    const row = await read(db, conversation);
+    if (
+      !row?.enabled ||
+      !row.auto_enabled ||
+      !notice ||
+      !(
+        notice.omittedMessages > 0 ||
+        (notice.inputByteLimit > 0 &&
+          notice.inputBytes >= notice.inputByteLimit * 0.8)
+      )
+    )
+      return;
+    const blocked = (
+      await db.query(
+        "SELECT status FROM runs WHERE conversation_id=$1 AND kind='memory' AND status IN ('queued','running','outcome_unknown') LIMIT 1",
+        [conversation],
+      )
+    ).rows[0];
+    if (blocked) {
+      if (blocked.status === "outcome_unknown")
+        await recordAutomaticError(
+          owner,
+          conversation,
+          new MemoryError(
+            409,
+            "MEMORY_AUTO_UNKNOWN",
+            "上次整理结果和用量待核实，自动整理已暂停，不会重复调用；可先查看记忆任务。",
+          ),
+        );
+      return;
+    }
+    const preview = await estimate(owner, conversation, {
+      version: row.version,
+    });
+    if (
+      BigInt(preview.coveredThrough) <= BigInt(row.auto_attempted_through || 0)
+    )
+      return;
+    const prepared = await prepareBuild(owner, conversation, {
+      version: row.version,
+      estimateId: preview.id,
+      key:
+        "memory-auto-" +
+        digest({ conversation, prefix: preview.coveredThrough }),
+    });
+    prepared.plan.automatic = true;
+    return prepared;
+  }
+  /** Runs inside enqueue's transaction, so concurrent schedulers claim one prefix once. */
+  async function reserveAutomatic(tx: Sql, conversation: string, plan: Plan) {
+    if (!plan.automatic) return;
+    const row = await read(tx, conversation, true);
+    if (
+      !row?.enabled ||
+      !row.auto_enabled ||
+      row.version !== plan.version ||
+      BigInt(row.auto_attempted_through || 0) >= BigInt(plan.coveredThrough)
+    )
+      throw new MemoryError(
+        409,
+        "MEMORY_AUTO_ALREADY_ATTEMPTED",
+        "该历史范围已自动整理过，或自动整理已关闭",
+      );
+    const unknown = (
+      await tx.query(
+        "SELECT id FROM runs WHERE conversation_id=$1 AND kind='memory' AND status='outcome_unknown' LIMIT 1",
+        [conversation],
+      )
+    ).rows.length;
+    if (unknown)
+      throw new MemoryError(
+        409,
+        "MEMORY_AUTO_UNKNOWN",
+        "上次整理结果待核实，自动整理不会重复调用",
+      );
+    await tx.query(
+      "UPDATE conversation_memories SET auto_attempted_through=$2::bigint,auto_notice=$3 WHERE conversation_id=$1",
+      [
+        conversation,
+        plan.coveredThrough,
+        "已按输入预算触发自动整理，本次最多2次模型调用并占用当前账号额度；关闭面板后任务继续。",
+      ],
+    );
+  }
   return {
     status,
     change,
@@ -927,5 +1056,8 @@ export function createConversationMemory(options: {
     execute,
     publish,
     context,
+    prepareAutomatic,
+    reserveAutomatic,
+    recordAutomaticError,
   };
 }

@@ -49,16 +49,16 @@ export function reviewRecord(
   };
 }
 
-export function progressStats(progress: ProgressSnapshot, now = new Date()) {
+export function progressStats(progress: ProgressSnapshot, now = new Date(), dayKey = localDateKey) {
   const records = Object.values(progress.records),
     days = Object.keys(progress.activity).filter(
       (k) => progress.activity[k] > 0,
     );
   let streak = 0;
   const cursor = new Date(now);
-  const today = localDateKey(now);
+  const today = dayKey(now);
   if (!progress.activity[today]) cursor.setDate(cursor.getDate() - 1);
-  while (progress.activity[localDateKey(cursor)] > 0) {
+  while (progress.activity[dayKey(cursor)] > 0) {
     streak++;
     cursor.setDate(cursor.getDate() - 1);
   }
@@ -184,7 +184,7 @@ export function validateProgress(
     !integer(raw.dailyGoal, 100) ||
     raw.dailyGoal < 1 ||
     !integer(raw.xp, 100000000) ||
-    raw.history.length > 500
+    raw.history.length > 5000
   )
     return fail("目标或统计");
   for (const [id, r] of Object.entries(raw.records)) {

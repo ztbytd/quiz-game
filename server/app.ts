@@ -15,13 +15,16 @@ import {
   reportPrompt,
   formatReport,
 } from "./interview.ts";
+import { randomBytes, randomUUID, createHash } from "node:crypto";
+import { passwordHash, passwordMatches } from "./auth-crypto.ts";
+export { passwordHash } from "./auth-crypto.ts";
+import { createAccountRecovery, RecoveryError } from "./account-recovery.ts";
+import { registerLearningRoutes, LearningSyncError } from "./learning-sync.ts";
+import { readBackupStatus } from "./backup-status.ts";
 import {
-  randomBytes,
-  randomUUID,
-  createHash,
-  scryptSync,
-  timingSafeEqual,
-} from "node:crypto";
+  createModelCapabilities,
+  ModelCapabilityError,
+} from "./model-capabilities.ts";
 import { readFile } from "node:fs/promises";
 import { z, ZodError } from "zod";
 import {
@@ -33,11 +36,11 @@ import {
   interviewOptionsSchema,
   interviewReportSchema,
 } from "../packages/contracts/ai.ts";
-import type { Database } from "./db.ts";
+import type { Database, Sql } from "./db.ts";
 import { migrate } from "./db.ts";
 import { initializeContent, lockPublicContent } from "./content-upgrades.ts";
 import { createStructuredReader, jsonRepairPrompt } from "./structured.ts";
-import type { Complete, ProviderConfig } from "./provider.ts";
+import type { Complete, ProviderConfig, StreamEvidence } from "./provider.ts";
 import { createAiSettings, AiSettingsError } from "./ai-settings.ts";
 import {
   createConversationHistory,
@@ -61,18 +64,6 @@ import {
 const prefix = "/quiz/api/v1";
 const id = () => randomUUID();
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
-export function passwordHash(password: string) {
-  const salt = randomBytes(16).toString("hex");
-  return `${salt}:${scryptSync(password, salt, 64).toString("hex")}`;
-}
-const passwordMatches = (password: string, stored: string) => {
-  const [salt, digest] = stored.split(":");
-  return (
-    !!salt &&
-    !!digest &&
-    timingSafeEqual(scryptSync(password, salt, 64), Buffer.from(digest, "hex"))
-  );
-};
 function fail(status: number, message: string) {
   throw Object.assign(new Error(message), { statusCode: status });
 }
@@ -114,6 +105,8 @@ export interface AppOptions {
   allowPrivateAiUrls?: boolean;
   providerFactory?: (config: ProviderConfig) => Complete;
   contextInputByteLimit?: number;
+  learningSyncEnabled?: boolean;
+  backupStatusPath?: string;
 }
 
 export async function createApp(options: AppOptions) {
@@ -130,6 +123,7 @@ export async function createApp(options: AppOptions) {
   await initializeContent(db, seed);
   const app = Fastify({ bodyLimit: 100_000, logger: false });
   const history = createConversationHistory(db);
+  const recovery = createAccountRecovery(db);
   const aiSettings = createAiSettings({
     db,
     complete: options.complete,
@@ -153,9 +147,16 @@ export async function createApp(options: AppOptions) {
     describe: aiSettings.describe,
     inputByteLimit: contextInputByteLimit,
   });
+  const capabilityChecks = createModelCapabilities({
+    db,
+    describe: aiSettings.describe,
+  });
   const capabilities = {
     ...historyCapabilities,
     conversationMemory: 1,
+    automaticMemory: 1,
+    backupStatus: 1,
+    ...(options.learningSyncEnabled ? { learningSync: 1 } : {}),
   } as const;
   const controllers = new Map<string, AbortController>();
   const live = new RunStreamHub();
@@ -171,11 +172,18 @@ export async function createApp(options: AppOptions) {
         status >= 500 &&
         !(e instanceof AiSettingsError) &&
         !(e instanceof HistoryError) &&
+        !(e instanceof RecoveryError) &&
+        !(e instanceof LearningSyncError) &&
+        !(e instanceof ModelCapabilityError) &&
         !(e instanceof MemoryError)
           ? "服务暂时无法完成请求，请稍后重试"
           : e.message,
       requestId: _req.id,
-      ...(e instanceof HistoryError || e instanceof MemoryError
+      ...(e instanceof HistoryError ||
+      e instanceof MemoryError ||
+      e instanceof RecoveryError ||
+      e instanceof LearningSyncError ||
+      e instanceof ModelCapabilityError
         ? { code: e.code }
         : {}),
     });
@@ -212,6 +220,7 @@ export async function createApp(options: AppOptions) {
       req.url.startsWith(prefix + "/health") ||
       req.url.startsWith(prefix + "/content/") ||
       req.url === prefix + "/auth/login" ||
+      req.url === prefix + "/auth/recover" ||
       req.url === prefix + "/auth/register"
     )
       return;
@@ -231,13 +240,30 @@ export async function createApp(options: AppOptions) {
   const admin = (req: any) => {
     if (req.user.role !== "admin") fail(403, "需要维护权限");
   };
-  async function session(reply: any, user: any) {
+  registerLearningRoutes(app, {
+    db,
+    prefix,
+    enabled: options.learningSyncEnabled === true,
+  });
+  app.get(prefix + "/admin/backup-status", async (req: any) => {
+    admin(req);
+    return readBackupStatus(options.backupStatusPath);
+  });
+  async function issueSession(tx: Sql, user: any) {
     const token = randomBytes(32).toString("hex"),
       csrf = randomBytes(24).toString("hex");
-    await db.query(
+    await tx.query(
       `INSERT INTO sessions(token,user_id,csrf,expires_at) VALUES($1,$2,$3,now()+interval '14 days')`,
       [hash(token), user.id, csrf],
     );
+    return { token, csrf, user };
+  }
+  async function session(
+    reply: any,
+    user: any,
+    issued?: { token: string; csrf: string },
+  ) {
+    const { token, csrf } = issued || (await issueSession(db, user));
     reply.header(
       "Set-Cookie",
       `zhixu_session=${token}; Path=/quiz/api/; HttpOnly; SameSite=Strict; Max-Age=1209600${options.secure ? "; Secure" : ""}`,
@@ -253,6 +279,7 @@ export async function createApp(options: AppOptions) {
     await db.query("SELECT 1");
     return {
       ok: true,
+      features: { accountRecovery: 1 },
       ai:
         (!!options.complete || aiSettings.configurationAvailable) &&
         options.dailyTokens > 0,
@@ -265,13 +292,31 @@ export async function createApp(options: AppOptions) {
         password: z.string().min(1).max(200),
       })
       .parse(req.body);
-    const r = await db.query("SELECT * FROM users WHERE username=$1", [
-      b.username,
-    ]);
-    if (!r.rows[0] || !passwordMatches(b.password, r.rows[0].password))
-      fail(401, "账号或密码不正确");
-    return session(reply, r.rows[0]);
+    const issued = await db.transaction(async (tx) => {
+      const user = (
+        await tx.query("SELECT * FROM users WHERE username=$1 FOR UPDATE", [
+          b.username,
+        ])
+      ).rows[0];
+      if (!user || !passwordMatches(b.password, user.password))
+        fail(401, "账号或密码不正确");
+      return issueSession(tx, user);
+    });
+    return session(reply, issued.user, issued);
   });
+  app.post(
+    prefix + "/auth/recover",
+    { bodyLimit: 8192 },
+    async (req, reply) => {
+      const result = await recovery.redeem(req.body);
+      reply.header(
+        "Set-Cookie",
+        "zhixu_session=; Path=/quiz/api/; HttpOnly; SameSite=Strict; Max-Age=0" +
+          (options.secure ? "; Secure" : ""),
+      );
+      return result;
+    },
+  );
   app.post(prefix + "/auth/register", async (req, reply) => {
     const b = z
       .object({
@@ -280,7 +325,7 @@ export async function createApp(options: AppOptions) {
         invitation: z.string().min(16).max(160),
       })
       .parse(req.body);
-    const user = await db.transaction(async (tx) => {
+    const issued = await db.transaction(async (tx) => {
       const r = await tx.query(
         "UPDATE invitations SET used=true WHERE token=$1 AND used=false RETURNING token",
         [hash(b.invitation)],
@@ -291,9 +336,9 @@ export async function createApp(options: AppOptions) {
         "INSERT INTO users(id,username,password) VALUES($1,$2,$3)",
         [user.id, b.username, passwordHash(b.password)],
       );
-      return user;
+      return issueSession(tx, user);
     });
-    return session(reply, user);
+    return session(reply, issued.user, issued);
   });
   app.get(prefix + "/me", async (req: any) => ({
     user: { id: req.user.id, username: req.user.username, role: req.user.role },
@@ -310,9 +355,36 @@ export async function createApp(options: AppOptions) {
   app.delete(prefix + "/ai-settings", async (req: any) =>
     aiSettings.clear(req.user.id),
   );
-  app.post(prefix + "/ai-settings/test", async (req: any) =>
-    aiSettings.test(req.user.id, req.body),
+  app.post(prefix + "/ai-settings/test", async () => {
+    throw new ModelCapabilityError(
+      410,
+      "LEGACY_TEST_REPLACED",
+      "连接测试已更新，请更新应用并保存配置后使用分项能力验证。",
+    );
+  });
+  app.get(prefix + "/ai-settings/models", async (req: any) =>
+    aiSettings.models(req.user.id),
   );
+  app.post(prefix + "/ai-settings/models", async (req: any) =>
+    aiSettings.models(req.user.id, req.body),
+  );
+  app.get(prefix + "/ai-settings/capabilities", async (req: any) =>
+    capabilityChecks.status(req.user.id),
+  );
+  app.post(prefix + "/ai-settings/capabilities/:kind", async (req: any) => {
+    const prepared = await capabilityChecks.prepare(
+      req.user.id,
+      req.params.kind,
+      req.body,
+    );
+    if (prepared.old) return prepared.old;
+    return enqueue(
+      req.user.id,
+      prepared.value.key,
+      "capability",
+      prepared.input,
+    );
+  });
   app.post(prefix + "/auth/logout", async (req: any, reply) => {
     await db.query("DELETE FROM sessions WHERE user_id=$1", [req.user.id]);
     reply.header(
@@ -328,7 +400,7 @@ export async function createApp(options: AppOptions) {
         newPassword: z.string().min(12).max(200),
       })
       .parse(req.body);
-    const user = await db.transaction(async (tx) => {
+    const issued = await db.transaction(async (tx) => {
       const user = (
         await tx.query("SELECT * FROM users WHERE id=$1 FOR UPDATE", [
           req.user.id,
@@ -341,9 +413,9 @@ export async function createApp(options: AppOptions) {
         user.id,
       ]);
       await tx.query("DELETE FROM sessions WHERE user_id=$1", [user.id]);
-      return user;
+      return issueSession(tx, user);
     });
-    return session(reply, user);
+    return session(reply, issued.user, issued);
   });
   app.post(prefix + "/admin/invitations", async (req: any) => {
     admin(req);
@@ -549,9 +621,11 @@ export async function createApp(options: AppOptions) {
     const reserve =
       kind === "memory"
         ? input.plan.reserve
-        : kind === "generate"
-          ? Math.ceil(input.count / 2) * 30000
-          : 60000;
+        : kind === "capability"
+          ? input.reserve
+          : kind === "generate"
+            ? Math.ceil(input.count / 2) * 30000
+            : 60000;
     return db.transaction(async (tx) => {
       await tx.query(
         "INSERT INTO usage(owner) VALUES($1) ON CONFLICT DO NOTHING",
@@ -566,6 +640,15 @@ export async function createApp(options: AppOptions) {
         [user, key],
       );
       if (old.rows[0]) {
+        if (
+          kind === "memory" &&
+          input.plan?.automatic &&
+          old.rows[0].kind === "memory" &&
+          old.rows[0].conversation_id === conversation &&
+          old.rows[0].input.plan?.automatic &&
+          old.rows[0].input.plan.coveredThrough === input.plan.coveredThrough
+        )
+          return old.rows[0];
         if (old.rows[0].input.inputHash !== inputHash)
           fail(409, "同一请求标识不能用于不同内容");
         return old.rows[0];
@@ -585,6 +668,8 @@ export async function createApp(options: AppOptions) {
       }
       if (kind === "memory")
         await memories.verify(tx, conversation!, input.plan);
+      if (kind === "capability")
+        await capabilityChecks.reserve(tx, user, input);
       if (
         usage.rows[0].reserved + usage.rows[0].consumed + reserve >
         options.dailyTokens
@@ -602,6 +687,8 @@ export async function createApp(options: AppOptions) {
           ? { contextNotice: input.contextNotice }
           : {},
       };
+      if (kind === "memory")
+        await memories.reserveAutomatic(tx, conversation!, input.plan);
       await tx.query(
         "INSERT INTO runs(id,owner,conversation_id,kind,key,input,reserved,output) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
         [
@@ -637,6 +724,38 @@ export async function createApp(options: AppOptions) {
       }
       return run;
     });
+  }
+  async function startAutomaticMemory(finished: any) {
+    if (
+      finished.kind !== "chat" ||
+      finished.status !== "succeeded" ||
+      !finished.conversation_id
+    )
+      return;
+    try {
+      const prepared = await memories.prepareAutomatic(
+        finished.owner,
+        finished.conversation_id,
+        finished.output.contextNotice,
+      );
+      if (prepared && !prepared.old)
+        await enqueue(
+          finished.owner,
+          prepared.value.key,
+          "memory",
+          {
+            estimateId: prepared.value.estimateId,
+            baseVersion: prepared.value.version,
+            memoryPromptVersion: prepared.plan.promptVersion,
+            plan: prepared.plan,
+          },
+          finished.conversation_id,
+        );
+    } catch (cause) {
+      await memories
+        .recordAutomaticError(finished.owner, finished.conversation_id, cause)
+        .catch(() => {});
+    }
   }
   app.post(prefix + "/conversations/:id/messages", async (req: any) => {
     const c = await ownConversation(req.user.id, req.params.id);
@@ -1290,6 +1409,7 @@ export async function createApp(options: AppOptions) {
           structured = false,
           maxTokens = 2200,
           delta?: (s: string) => Promise<void>,
+          observeStream?: (evidence: StreamEvidence) => void,
         ) => {
           started = true;
           const r = await complete(messages, {
@@ -1297,6 +1417,7 @@ export async function createApp(options: AppOptions) {
             maxTokens,
             signal: abort.signal,
             delta,
+            observeStream,
           }).catch((error: any) => {
             if (!error.upstreamRejected) uncertainUsage = true;
             throw error;
@@ -1327,7 +1448,23 @@ export async function createApp(options: AppOptions) {
           abort.signal,
         );
         let output: any;
-        if (run.kind === "memory") {
+        if (run.kind === "capability") {
+          output = {
+            capability: await capabilityChecks.execute(
+              run,
+              capturedProvider,
+              (messages, callOptions) =>
+                call(
+                  messages,
+                  callOptions.structured,
+                  callOptions.maxTokens,
+                  callOptions.delta,
+                  callOptions.observeStream,
+                ),
+              abort.signal,
+            ),
+          };
+        } else if (run.kind === "memory") {
           const draft = await memories.execute(
             run,
             capturedProvider,
@@ -1835,7 +1972,10 @@ export async function createApp(options: AppOptions) {
           return (await tx.query("SELECT * FROM runs WHERE id=$1", [run.id]))
             .rows[0];
         });
-        if (finished) live.finish(finished);
+        if (finished) {
+          live.finish(finished);
+          await startAutomaticMemory(finished);
+        }
       } finally {
         clearTimeout(deadline);
         clearInterval(heartbeat);
@@ -1873,7 +2013,21 @@ export async function createApp(options: AppOptions) {
           );
           return changed.rows[0];
         });
-        if (finished) live.finish(finished);
+        if (finished) {
+          live.finish(finished);
+          if (finished.kind === "memory" && finished.input.plan?.automatic)
+            await memories
+              .recordAutomaticError(
+                finished.owner,
+                finished.conversation_id,
+                new MemoryError(
+                  409,
+                  "MEMORY_AUTO_FAILED",
+                  finished.error || "自动整理未完成，请查看任务后手动处理。",
+                ),
+              )
+              .catch(() => {});
+        }
       }
     } finally {
       if (checkpoint) await checkpoint.stop();

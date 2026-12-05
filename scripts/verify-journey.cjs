@@ -103,7 +103,8 @@ function errorsFor(p) {
     headless: true,
     executablePath:
       process.env.CHROME_PATH ||
-      "C:/Program Files/Google/Chrome/Application/chrome.exe",
+      ((await fs.stat("C:/Program Files/Google/Chrome/Application/chrome.exe").catch(() => null))
+        ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : undefined),
   });
   try {
     const guest = await browser.newContext({

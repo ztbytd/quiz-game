@@ -4,6 +4,11 @@ export const router = createRouter({
   history: createWebHashHistory(import.meta.env.BASE_URL),
   routes: [
     {
+      path: "/recover",
+      component: () => import("./views/RecoveryView.vue"),
+      meta: { title: "重设密码" },
+    },
+    {
       path: "/settings",
       component: () => import("./views/AiSettingsView.vue"),
       meta: { title: "AI 设置" },

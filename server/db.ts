@@ -1,6 +1,8 @@
 import pg from "pg";
 import { mkdir } from "node:fs/promises";
 import { migrateHistory } from "./history-schema.ts";
+import { migrateRecovery } from "./account-recovery.ts";
+import { migrateLearning } from "./learning-schema.ts";
 export interface Sql {
   query(sql: string, params?: any[]): Promise<{ rows: any[] }>;
 }
@@ -77,6 +79,9 @@ export async function migrate(db: Database) {
     `CREATE TABLE IF NOT EXISTS conversation_memory_estimates (id text PRIMARY KEY,owner text NOT NULL REFERENCES users(id),conversation_id text NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,base_version integer NOT NULL,provider_fingerprint text NOT NULL,plan jsonb NOT NULL,expires_at timestamptz NOT NULL,created_at timestamptz NOT NULL DEFAULT now())`,
     `CREATE INDEX IF NOT EXISTS conversation_memory_estimates_owner ON conversation_memory_estimates(owner,expires_at)`,
     `CREATE INDEX IF NOT EXISTS conversation_memory_runs ON runs(conversation_id,created_at DESC) WHERE kind='memory'`,
+    `ALTER TABLE conversation_memories ADD COLUMN IF NOT EXISTS auto_enabled boolean NOT NULL DEFAULT false`,
+    `ALTER TABLE conversation_memories ADD COLUMN IF NOT EXISTS auto_attempted_through bigint NOT NULL DEFAULT 0`,
+    `ALTER TABLE conversation_memories ADD COLUMN IF NOT EXISTS auto_notice text`,
   ];
   await db.transaction(async (tx) => {
     // PostgreSQL can race on CREATE TABLE IF NOT EXISTS itself; serialize schema setup
@@ -84,5 +89,7 @@ export async function migrate(db: Database) {
     await tx.query("SELECT pg_advisory_xact_lock(764121,1)");
     for (const sql of statements) await tx.query(sql);
     await migrateHistory(tx);
+    await migrateRecovery(tx);
+    await migrateLearning(tx);
   });
 }

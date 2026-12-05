@@ -9,6 +9,12 @@ export interface Completion {
   text: string;
   tokens: number;
 }
+export interface StreamEvidence {
+  chunks: number;
+  arrivalGroups: number;
+  firstDeltaMs: number | null;
+  lastDeltaMs: number | null;
+}
 export type Complete = (
   messages: Array<{ role: string; content: string }>,
   options: {
@@ -16,6 +22,7 @@ export type Complete = (
     maxTokens: number;
     signal: AbortSignal;
     delta?: (text: string) => Promise<void>;
+    observeStream?: (evidence: StreamEvidence) => void;
   },
 ) => Promise<Completion>;
 export function provider(config: ProviderConfig): Complete {
@@ -33,6 +40,7 @@ export function provider(config: ProviderConfig): Complete {
     url.hostname === "api.deepseek.com" ||
     /^deepseek-(?:v4(?:\.\d+)?-(?:flash|pro)|flash)$/i.test(config.model);
   return async (messages, options) => {
+    const startedAt = Date.now();
     const response = await (config.request || fetch)(url, {
       method: "POST",
       headers: {
@@ -77,6 +85,12 @@ export function provider(config: ProviderConfig): Complete {
       const text = data.choices?.[0]?.message?.content;
       if (typeof text !== "string" || !text.trim())
         throw new Error("模型未返回可用内容");
+      options.observeStream?.({
+        chunks: 0,
+        arrivalGroups: 0,
+        firstDeltaMs: null,
+        lastDeltaMs: null,
+      });
       return { text, tokens: data.usage?.total_tokens || 0 };
     }
     if (!response.body) throw new Error("模型未返回响应流");
@@ -84,6 +98,10 @@ export function provider(config: ProviderConfig): Complete {
       tokens = 0,
       buffer = "",
       finished = false;
+    let chunks = 0,
+      arrivalGroups = 0,
+      firstDeltaMs: number | null = null,
+      lastDeltaMs: number | null = null;
     const reader = response.body
       .pipeThrough(new TextDecoderStream())
       .getReader();
@@ -92,6 +110,7 @@ export function provider(config: ProviderConfig): Complete {
         const item = await reader.read();
         if (item.done) break;
         buffer += item.value;
+        let contentInThisRead = false;
         let split: number;
         while ((split = buffer.indexOf("\n")) >= 0) {
           const line = buffer.slice(0, split).trim();
@@ -112,7 +131,14 @@ export function provider(config: ProviderConfig): Complete {
           if (part.error) throw new Error("模型响应中断");
           tokens = part.usage?.total_tokens || tokens;
           const value = part.choices?.[0]?.delta?.content;
-          if (typeof value === "string") {
+          if (typeof value === "string" && value) {
+            chunks++;
+            if (!contentInThisRead) {
+              contentInThisRead = true;
+              arrivalGroups++;
+              lastDeltaMs = Date.now() - startedAt;
+              firstDeltaMs ??= lastDeltaMs;
+            }
             text += value;
             await options.delta?.(text);
           }
@@ -129,6 +155,12 @@ export function provider(config: ProviderConfig): Complete {
     }
     if (!finished || !text.trim())
       throw new Error("模型输出未完成，请查看已接收的内容");
+    options.observeStream?.({
+      chunks,
+      arrivalGroups,
+      firstDeltaMs,
+      lastDeltaMs,
+    });
     return { text, tokens };
   };
 }

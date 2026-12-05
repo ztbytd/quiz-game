@@ -4,6 +4,7 @@ import { RouterLink } from "vue-router";
 import { useLearningStore } from "@/stores/learning";
 import { bank } from "@/data/content";
 import AppIcon from "@/components/AppIcon.vue";
+import LearningSyncPanel from "../components/LearningSyncPanel.vue";
 
 const learning = useLearningStore(),
   input = ref<HTMLInputElement | null>(null);
@@ -83,7 +84,7 @@ async function importBackup() {
   message.value = "";
   try {
     await learning.importData(await selected.value.text());
-    message.value = "备份已导入，学习记录已更新。";
+    message.value = learning.syncLocal.joined ? "备份已替换本机记录。账号记录未修改，请在跨端同步中选择是否提交。" : "备份已导入，学习记录已更新。";
     cancelImport();
   } catch (e) {
     error.value =
@@ -102,7 +103,7 @@ async function importBackup() {
     <section class="profile-summary panel" aria-label="学习概览">
       <div class="profile-intro">
         <h2>我的学习档案</h2>
-        <p>学习数据保存在本机，可导出备份。</p>
+        <p>{{ learning.syncLocal.joined ? '学习记录关联当前账号，离线修改保存在本机待同步。' : '学习数据保存在本机，可导出备份。' }}</p>
       </div>
       <div class="summary-mastery">
         <strong>{{ mastery }}<small>%</small></strong
@@ -137,6 +138,7 @@ async function importBackup() {
     </div>
     <div class="profile-columns">
       <div class="profile-main">
+        <LearningSyncPanel />
         <section class="panel setting-section">
           <header>
             <AppIcon name="target" :size="20" />
@@ -236,7 +238,7 @@ async function importBackup() {
           </div>
           <div v-if="selected" class="import-confirm">
             <strong>{{ selected.name }}</strong>
-            <p>导入将替换当前学习记录。建议先导出备份。</p>
+            <p>导入只替换本机学习记录，操作前自动保存备份。{{ learning.syncLocal.joined ? '不会立即修改账号记录；导入后需在跨端同步中单独确认提交内容。历史次数与 XP 不合并。' : '' }}</p>
             <div>
               <button
                 class="button button-primary"
@@ -278,7 +280,7 @@ async function importBackup() {
         /></RouterLink>
         <div class="privacy-note">
           <AppIcon name="bookmark" :size="17" />
-          <p>记录存于当前浏览器，不会自动同步到其他设备。</p>
+          <p>{{ learning.syncLocal.joined ? '代码草稿留在本机，未完成练习按设备区分，可主动接续。' : '记录存于当前浏览器；接入跨端同步后才会提交到账号。' }}</p>
         </div>
       </aside>
     </div>

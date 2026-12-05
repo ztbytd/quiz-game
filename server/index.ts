@@ -35,6 +35,8 @@ const { app } = await createApp({
   allowPrivateAiUrls: process.env.AI_ALLOW_PRIVATE_URLS === "true",
   complete: defaultProviderConfig ? provider(defaultProviderConfig) : undefined,
   contextInputByteLimit: Number(process.env.AI_CONTEXT_INPUT_BYTES || 49152),
+  learningSyncEnabled: process.env.LEARNING_SYNC_ENABLED === "true",
+  backupStatusPath: process.env.BACKUP_STATUS_FILE || undefined,
 });
 if (process.env.SERVICE_ROLE !== "worker")
   await app.listen({

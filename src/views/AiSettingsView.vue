@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import { RouterLink } from "vue-router";
 import AppDialog from "../components/AppDialog.vue";
 import AppIcon from "../components/AppIcon.vue";
+import AiCapabilityChecks from "../components/AiCapabilityChecks.vue";
 import { api } from "../infrastructure/ai-client";
 import { useAiStore } from "../stores/ai";
 import type {
@@ -24,6 +25,17 @@ const busy = ref<"save" | "test" | "reset" | "">("");
 const error = ref("");
 const notice = ref("");
 const restoreOpen = ref(false);
+const settingsVersion = ref(0),
+  models = ref<string[]>([]),
+  modelLoading = ref(false),
+  modelError = ref("");
+const draftChanged = computed(
+  () =>
+    !!settings.value &&
+    (baseUrl.value !== settings.value.baseUrl ||
+      model.value !== settings.value.model ||
+      !!apiKey.value),
+);
 const sourceLabel = computed(() =>
   settings.value?.source === "personal"
     ? "个人配置"
@@ -35,6 +47,8 @@ let initializing = true;
 let disposed = false;
 let generation = 0;
 let controller: AbortController | undefined;
+let modelController: AbortController | undefined,
+  modelRequest = 0;
 
 function clearKey() {
   apiKey.value = "";
@@ -43,10 +57,56 @@ function clearKey() {
   if (input instanceof HTMLInputElement) input.value = "";
 }
 function apply(value: AiSettings) {
+  settingsVersion.value++;
   settings.value = value;
   baseUrl.value = value.baseUrl;
   model.value = value.model;
 }
+async function discoverModels() {
+  if (modelLoading.value || busy.value || !ai.user || !settings.value) return;
+  const owner = ai.user.id,
+    requestVersion = generation;
+  modelController?.abort();
+  const modelVersion = ++modelRequest;
+  const data = new FormData(form.value);
+  const value = {
+    baseUrl: String(data.get("baseUrl") || "").trim(),
+    model: String(data.get("model") || "").trim(),
+    apiKey: String(data.get("apiKey") || "").trim(),
+  };
+  modelLoading.value = true;
+  modelError.value = "";
+  modelController = new AbortController();
+  try {
+    const draft =
+      value.baseUrl !== settings.value.baseUrl ||
+      value.model !== settings.value.model ||
+      !!value.apiKey;
+    const result = await api<{ items: string[] }>("/ai-settings/models", {
+      method: draft ? "POST" : "GET",
+      body: draft ? value : undefined,
+      signal: AbortSignal.any([
+        modelController.signal,
+        AbortSignal.timeout(18000),
+      ]),
+    });
+    if (current(requestVersion, owner) && modelVersion === modelRequest)
+      models.value = result.items;
+  } catch (cause) {
+    if (current(requestVersion, owner) && modelVersion === modelRequest)
+      modelError.value = (cause as Error).message;
+  } finally {
+    if (current(requestVersion, owner) && modelVersion === modelRequest)
+      modelLoading.value = false;
+  }
+}
+watch([baseUrl, apiKey], () => {
+  modelRequest++;
+  modelController?.abort();
+  modelLoading.value = false;
+  models.value = [];
+  modelError.value = "";
+});
 function current(version: number, owner: string) {
   return !disposed && generation === version && ai.user?.id === owner;
 }
@@ -83,6 +143,18 @@ function readForm(): AiSettingsInput | undefined {
   model.value = value.model;
   apiKey.value = value.apiKey;
   return value;
+}
+function savedConfigurationReady() {
+  if (!form.value || !settings.value) return false;
+  const values = new FormData(form.value);
+  baseUrl.value = String(values.get("baseUrl") || "").trim();
+  model.value = String(values.get("model") || "").trim();
+  apiKey.value = String(values.get("apiKey") || "").trim();
+  if (draftChanged.value) {
+    notice.value = "先保存当前修改，再验证所保存的配置。";
+    return false;
+  }
+  return true;
 }
 function toggleKey() {
   // Preserve native password-manager values even when no input event was emitted.
@@ -184,6 +256,9 @@ watch(
     notice.value = "";
     error.value = "";
     restoreOpen.value = false;
+    models.value = [];
+    modelError.value = "";
+    modelLoading.value = false;
     if (owner) void load();
   },
 );
@@ -201,6 +276,8 @@ onBeforeUnmount(() => {
   controller?.abort();
   clearKey();
   window.removeEventListener("pagehide", clearKey);
+  modelRequest++;
+  modelController?.abort();
 });
 </script>
 
@@ -285,8 +362,28 @@ onBeforeUnmount(() => {
                 autocorrect="off"
                 :spellcheck="false"
                 placeholder="填写服务商提供的模型名称"
+                :list="formId + '-models'"
               />
+              <datalist :id="formId + '-models'">
+                <option v-for="item in models" :key="item" :value="item" />
+              </datalist>
             </label>
+            <div v-if="settings.discoveryAvailable" class="settings-field">
+              <button
+                type="button"
+                class="button"
+                :disabled="modelLoading"
+                @click="discoverModels"
+              >
+                {{ modelLoading ? "正在读取模型…" : "读取模型列表" }}
+              </button>
+              <small v-if="models.length"
+                >已读取{{
+                  models.length
+                }}个模型，可在模型名称的建议中选择，也可手动填写。</small
+              >
+              <small v-if="modelError" role="status">{{ modelError }}</small>
+            </div>
             <div class="settings-key-field">
               <label :for="`${formId}-key`">API Key</label>
               <div class="settings-key-input">
@@ -325,7 +422,12 @@ onBeforeUnmount(() => {
               >
             </div>
             <div class="settings-actions">
-              <button type="button" class="button" @click="submit('test')">
+              <button
+                v-if="!settings.capabilityChecksAvailable"
+                type="button"
+                class="button"
+                @click="submit('test')"
+              >
                 {{ busy === "test" ? "正在测试…" : "测试连接" }}
               </button>
               <button type="submit" class="button button-primary">
@@ -354,6 +456,14 @@ onBeforeUnmount(() => {
             恢复站点默认
           </button>
         </div>
+        <AiCapabilityChecks
+          v-if="settings.capabilityChecksAvailable"
+          :key="ai.user.id + ':' + settingsVersion"
+          :owner-id="ai.user.id"
+          :draft-changed="draftChanged"
+          :enabled="settings.enabled"
+          :can-verify="savedConfigurationReady"
+        />
       </section>
       <button v-else class="button" @click="load">重新读取设置</button>
     </template>

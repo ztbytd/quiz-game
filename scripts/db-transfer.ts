@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { Database, Sql } from "../server/db.ts";
 import { migrate } from "../server/db.ts";
 import { repairHistorySequence } from "../server/history-schema.ts";
+import { learningTransferTables } from "./learning-transfer-tables.ts";
 
 type Table = {
   name: string;
@@ -11,14 +12,18 @@ type Table = {
   textCast?: readonly string[];
 };
 
-// Version 4 preserves memory and revisions; transient estimates are not restored.
+// Version 5 includes learning events and policies; credential recovery is ephemeral.
 const memoryTables = new Set([
   "conversation_memories",
   "conversation_memory_revisions",
 ]);
+const learningTables = new Set<string>(
+  learningTransferTables.map((table) => table.name),
+);
 const auxiliaryTables = [
   "conversation_catalogs",
   "conversation_memory_estimates",
+  "account_recovery_codes",
 ];
 export const transferTables: readonly Table[] = [
   {
@@ -87,10 +92,13 @@ export const transferTables: readonly Table[] = [
       "summary_origin",
       "covered_through",
       "updated_at",
+      "auto_enabled",
+      "auto_attempted_through",
+      "auto_notice",
     ],
     order: ["conversation_id"],
     json: ["summary"],
-    textCast: ["covered_through", "updated_at"],
+    textCast: ["covered_through", "updated_at", "auto_attempted_through"],
   },
   {
     name: "conversation_memory_revisions",
@@ -179,6 +187,7 @@ export const transferTables: readonly Table[] = [
     order: ["id"],
     textCast: ["created_at"],
   },
+  ...learningTransferTables,
 ];
 
 export class TransferError extends Error {
@@ -191,7 +200,7 @@ export class TransferError extends Error {
 export type Rows = Record<string, Array<Record<string, unknown>>>;
 export interface TransferPayload {
   format: "zhixu-offline-db-transfer";
-  version: 4;
+  version: 5;
   exportedAt: string;
   sessionsExcluded: true;
   tables: Rows;
@@ -199,7 +208,7 @@ export interface TransferPayload {
 export interface TransferEnvelope {
   payload:
     | TransferPayload
-    | (Omit<TransferPayload, "version"> & { version: 1 | 2 | 3 });
+    | (Omit<TransferPayload, "version"> & { version: 1 | 2 | 3 | 4 });
   sha256: string;
 }
 
@@ -275,6 +284,33 @@ function legacyMessages(value: unknown): Array<Record<string, unknown>> {
   return value.map((row) => ({ ...row, sequence: sequence.get(row)! }));
 }
 
+function legacyMemoryPolicies(value: unknown): Array<Record<string, unknown>> {
+  if (!Array.isArray(value)) throw new TransferError("INVALID_ROWS");
+  const columns = transferTables
+    .find((table) => table.name === "conversation_memories")!
+    .columns.filter(
+      (column) =>
+        !["auto_enabled", "auto_attempted_through", "auto_notice"].includes(
+          column,
+        ),
+    );
+  return value.map((row) => {
+    if (
+      !row ||
+      typeof row !== "object" ||
+      Array.isArray(row) ||
+      canonical(Object.keys(row).sort()) !== canonical([...columns].sort())
+    )
+      throw new TransferError("UNEXPECTED_COLUMNS");
+    return {
+      ...row,
+      auto_enabled: false,
+      auto_attempted_through: "0",
+      auto_notice: null,
+    };
+  });
+}
+
 export function validateEnvelope(value: unknown): TransferPayload {
   const envelope = value as TransferEnvelope;
   if (
@@ -288,7 +324,7 @@ export function validateEnvelope(value: unknown): TransferPayload {
   if (
     !payload ||
     payload.format !== "zhixu-offline-db-transfer" ||
-    ![1, 2, 3, 4].includes(payload.version) ||
+    ![1, 2, 3, 4, 5].includes(payload.version) ||
     payload.sessionsExcluded !== true ||
     typeof payload.exportedAt !== "string" ||
     !Number.isFinite(Date.parse(payload.exportedAt)) ||
@@ -302,7 +338,8 @@ export function validateEnvelope(value: unknown): TransferPayload {
     .filter(
       (table) =>
         (payload.version !== 1 || table.name !== "user_ai_settings") &&
-        (payload.version >= 4 || !memoryTables.has(table.name)),
+        (payload.version >= 4 || !memoryTables.has(table.name)) &&
+        (payload.version >= 5 || !learningTables.has(table.name)),
     )
     .map((table) => table.name)
     .sort();
@@ -312,12 +349,22 @@ export function validateEnvelope(value: unknown): TransferPayload {
   // Keep the caller's envelope unchanged, including its original checksum.
   const normalized: TransferPayload = {
     ...payload,
-    version: 4,
+    version: 5,
     tables: {
       ...payload.tables,
       ...(payload.version === 1 ? { user_ai_settings: [] } : {}),
       ...(payload.version < 4
         ? { conversation_memories: [], conversation_memory_revisions: [] }
+        : {}),
+      ...(payload.version < 5
+        ? Object.fromEntries([...learningTables].map((name) => [name, []]))
+        : {}),
+      ...(payload.version === 4
+        ? {
+            conversation_memories: legacyMemoryPolicies(
+              payload.tables.conversation_memories,
+            ),
+          }
         : {}),
       ...(payload.version < 3
         ? { messages: legacyMessages(payload.tables.messages) }
@@ -386,6 +433,7 @@ export async function assertKnownTables(db: Sql, allowMissing = false) {
         (name) =>
           name !== "user_ai_settings" &&
           !memoryTables.has(name) &&
+          !learningTables.has(name) &&
           !auxiliaryTables.includes(name) &&
           !names.includes(name),
       ))
@@ -396,33 +444,79 @@ export async function assertKnownTables(db: Sql, allowMissing = false) {
     [...memoryTables].filter((name) => names.includes(name)).length === 1
   )
     throw new TransferError("UNEXPECTED_DATABASE_SCHEMA");
+  const learningCount = [...learningTables].filter((name) =>
+    names.includes(name),
+  ).length;
+  if (
+    !allowMissing &&
+    learningCount > 0 &&
+    learningCount !== learningTables.size
+  )
+    throw new TransferError("UNEXPECTED_DATABASE_SCHEMA");
   return names;
 }
 
 export async function readTables(db: Sql): Promise<Rows> {
   const present = new Set(await assertKnownTables(db));
+  const schemaRows = (
+    await db.query(
+      "SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='public'",
+    )
+  ).rows;
+  for (const table of transferTables) {
+    if (!present.has(table.name)) continue;
+    const actual = schemaRows
+      .filter((row) => row.table_name === table.name)
+      .map((row) => row.column_name as string);
+    const optional =
+      table.name === "messages"
+        ? ["sequence"]
+        : table.name === "conversation_memories"
+          ? ["auto_enabled", "auto_attempted_through", "auto_notice"]
+          : [];
+    if (
+      actual.some((name) => !table.columns.includes(name)) ||
+      table.columns.some(
+        (name) => !optional.includes(name) && !actual.includes(name),
+      )
+    )
+      throw new TransferError("UNEXPECTED_DATABASE_SCHEMA");
+  }
   const hasSequence =
     (
       await db.query(
         "SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='messages' AND column_name='sequence'",
       )
     ).rows.length > 0;
+  const autoColumns = (
+    await db.query(
+      "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='conversation_memories' AND column_name IN ('auto_enabled','auto_attempted_through','auto_notice')",
+    )
+  ).rows.length;
+  if (autoColumns !== 0 && autoColumns !== 3)
+    throw new TransferError("UNEXPECTED_DATABASE_SCHEMA");
   const tables: Rows = Object.create(null);
   for (const table of transferTables) {
     // Offline exports must not migrate or otherwise write to a legacy source.
     if (
-      (table.name === "user_ai_settings" || memoryTables.has(table.name)) &&
+      (table.name === "user_ai_settings" ||
+        memoryTables.has(table.name) ||
+        learningTables.has(table.name)) &&
       !present.has(table.name)
     ) {
       tables[table.name] = [];
       continue;
     }
     const columns = table.columns.map((column) =>
-      table.name === "messages" && column === "sequence" && !hasSequence
-        ? 'row_number() OVER (ORDER BY created_at,id COLLATE "C")::text AS sequence'
-        : table.textCast?.includes(column) || table.json?.includes(column)
-          ? `${column}::text AS ${column}`
-          : column,
+      table.name === "conversation_memories" &&
+      !autoColumns &&
+      ["auto_enabled", "auto_attempted_through", "auto_notice"].includes(column)
+        ? `${column === "auto_enabled" ? "false" : column === "auto_attempted_through" ? "'0'::text" : "NULL::text"} AS ${column}`
+        : table.name === "messages" && column === "sequence" && !hasSequence
+          ? 'row_number() OVER (ORDER BY created_at,id COLLATE "C")::text AS sequence'
+          : table.textCast?.includes(column) || table.json?.includes(column)
+            ? `${column}::text AS ${column}`
+            : column,
     );
     tables[table.name] = (
       await db.query(

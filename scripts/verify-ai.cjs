@@ -6,7 +6,8 @@ const { openAiAccount } = require("./ai-navigation-helpers.cjs");
   fs.mkdirSync("test-results", { recursive: true });
   const browser = await chromium.launch({
     headless: true,
-    executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath: process.env.CHROME_PATH || (fs.existsSync("C:/Program Files/Google/Chrome/Application/chrome.exe")
+      ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : undefined),
   });
   try {
     const context = await browser.newContext({

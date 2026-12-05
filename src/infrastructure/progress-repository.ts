@@ -7,10 +7,13 @@ interface StudyDB extends DBSchema {
 }
 export interface ProgressRepository {
   load(): Promise<unknown>;
-  loadState(): Promise<{ progress: unknown; revision: number }>;
-  save(progress: ProgressSnapshot, revision?: number): Promise<void>;
+  loadState(): Promise<{ progress: unknown; revision: number; sync?: unknown; syncRevision?: number }>;
+  save(progress: ProgressSnapshot, revision?: number, sync?: unknown): Promise<void>;
+  backup(data: string, label: string): Promise<LocalLearningBackup>;
+  backups(): Promise<LocalLearningBackup[]>;
   flush(): Promise<void>;
 }
+export interface LocalLearningBackup { id: string; label: string; createdAt: string; data: string }
 
 /** A serialized adapter. Content and domain code do not depend on browser storage. */
 export function createProgressRepository(
@@ -35,18 +38,23 @@ export function createProgressRepository(
     async loadState() {
       await tail.catch(() => {});
       const tx = (await database()).transaction("state", "readonly");
-      const [progress, revision] = await Promise.all([
+      const [progress, revision, sync, syncRevision] = await Promise.all([
         tx.store.get("progress"),
         tx.store.get("revision"),
+        tx.store.get("sync"),
+        tx.store.get("sync-revision"),
       ]);
       await tx.done;
       return {
         progress,
         revision: typeof revision === "number" ? revision : 0,
+        sync,
+        syncRevision: typeof syncRevision === "number" ? syncRevision : undefined,
       };
     },
-    save(progress, revision) {
+    save(progress, revision, sync) {
       const snapshot = structuredClone(progress);
+      const syncSnapshot = sync === undefined ? undefined : structuredClone(sync);
       const operation = tail
         .catch(() => {})
         .then(async () => {
@@ -58,12 +66,37 @@ export function createProgressRepository(
             await tx.done;
             return;
           }
-          await tx.store.put(snapshot, "progress");
-          await tx.store.put(revision ?? committed + 1, "revision");
-          await tx.done;
+          try {
+            await tx.store.put(snapshot, "progress");
+            await tx.store.put(revision ?? committed + 1, "revision");
+            if (syncSnapshot !== undefined) {
+              await tx.store.put(syncSnapshot, "sync");
+              await tx.store.put(revision ?? committed + 1, "sync-revision");
+            }
+            await tx.done;
+          } catch (error) {
+            try { tx.abort(); } catch { /* The failed request may already have aborted. */ }
+            await tx.done.catch(() => {});
+            throw error;
+          }
         });
       tail = operation;
       return operation;
+    },
+    backup(data, label) {
+      const item: LocalLearningBackup = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), data, label };
+      const operation = tail.catch(() => {}).then(async () => {
+        const tx = (await database()).transaction("state", "readwrite");
+        const items = (await tx.store.get("sync-backups") as LocalLearningBackup[] | undefined) || [];
+        await tx.store.put([...items, item], "sync-backups");
+        await tx.done;
+      });
+      tail = operation;
+      return operation.then(() => item);
+    },
+    async backups() {
+      await tail.catch(() => {});
+      return (await (await database()).get("state", "sync-backups") as LocalLearningBackup[] | undefined) || [];
     },
     flush() {
       return tail;

@@ -12,6 +12,8 @@ export interface AiSettings {
   allowPrivateUrls?: boolean;
   enabled: boolean;
   message?: string;
+  discoveryAvailable?: boolean;
+  capabilityChecksAvailable?: boolean;
 }
 
 export interface AiSettingsInput {
