@@ -1,9 +1,9 @@
 import { assessmentSchema, type Assessment } from "../contracts/ai.ts";
+import { PROMPT_VERSION } from "../../server/prompts.ts";
 import {
-  basePrompt,
-  assessmentPrompt,
-  PROMPT_VERSION,
-} from "../../server/prompts.ts";
+  buildAssessmentMessages,
+  presentAssessment,
+} from "../../server/assessment.ts";
 import type { Complete } from "../../server/provider.ts";
 import {
   assessmentCases,
@@ -22,18 +22,12 @@ export interface CheckedAssessment {
   assessment?: Assessment;
 }
 export function assessmentMessages(item: AssessmentCase) {
-  return [
-    { role: "system", content: basePrompt + "\n" + assessmentPrompt },
-    {
-      role: "user",
-      content: JSON.stringify({
-        question: item.question,
-        reference: { answer: item.reference, sources: item.sources },
-        actualAnswer: item.actualAnswer,
-        request: item.request || "请点评我的真实作答，区分必要改进与可选拓展。",
-      }),
-    },
-  ];
+  return buildAssessmentMessages({
+    question: item.question,
+    reference: { answer: item.reference, sources: item.sources },
+    actualAnswer: item.actualAnswer,
+    request: item.request || "请点评我的真实作答，区分必要改进与可选拓展。",
+  });
 }
 export function parseAssessment(text: string): unknown {
   const trimmed = text.trim(),
@@ -312,7 +306,24 @@ export async function evaluateAssessments(options: {
       entry.usageEstimated = !(response.tokens > 0);
       report.consumedTokens += entry.tokens;
       try {
-        entry.checked = checkAssessment(item, parseAssessment(response.text));
+        const parsed = parseAssessment(response.text);
+        try {
+          entry.checked = checkAssessment(
+            item,
+            presentAssessment(parsed, item.actualAnswer),
+          );
+        } catch {
+          entry.checked = {
+            passed: false,
+            structurePassed: false,
+            issues: [
+              {
+                code: "INVALID_REVIEW",
+                detail: "模型给出的任务结论或原文引证未通过产品校验",
+              },
+            ],
+          };
+        }
       } catch {
         entry.status = "invalid_json";
         entry.checked = {

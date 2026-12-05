@@ -63,7 +63,7 @@ export const assessmentSchema = z.object({
     .array(
       z.object({
         name: z.string(),
-        level: z.enum(["充分", "部分", "缺失", "无法判断"]),
+        level: z.enum(["充分", "部分", "缺失", "有误", "无法判断"]),
         reason: z.string(),
       }),
     )

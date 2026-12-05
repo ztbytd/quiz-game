@@ -1388,8 +1388,11 @@ onBeforeUnmount(() => {
                 }}
               </div>
               <div v-if="message.result" class="ai-assessment">
-                <h3>已经答到</h3>
-                <div v-for="point in message.result.covered" :key="point.quote">
+                <h3 v-if="message.result.covered.length">已经答到</h3>
+                <div
+                  v-for="(point, index) in message.result.covered"
+                  :key="index"
+                >
                   <blockquote>{{ point.quote }}</blockquote>
                   <p>{{ point.comment }}</p>
                 </div>

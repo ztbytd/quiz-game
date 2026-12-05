@@ -1,3 +1,4 @@
+import { buildAssessmentMessages, presentAssessment } from "./assessment.ts";
 import Fastify from "fastify";
 import { normalizeQuestion } from "./generated-question.ts";
 import {
@@ -32,7 +33,6 @@ import {
   messageInput,
   generationInput,
   questionSchema,
-  assessmentSchema,
   interviewOptionsSchema,
   interviewReportSchema,
 } from "../packages/contracts/ai.ts";
@@ -54,12 +54,7 @@ import {
 import { LiveSseWriter, RunStreamHub, TextCheckpoint } from "./run-stream.ts";
 import type { Publication } from "./run-stream.ts";
 import type { ServerResponse } from "node:http";
-import {
-  basePrompt,
-  assessmentPrompt,
-  generationPrompt,
-  PROMPT_VERSION,
-} from "./prompts.ts";
+import { basePrompt, generationPrompt, PROMPT_VERSION } from "./prompts.ts";
 
 const prefix = "/quiz/api/v1";
 const id = () => randomUUID();
@@ -1820,38 +1815,23 @@ export async function createApp(options: AppOptions) {
             );
             output = { text: step.question, interviewState: state };
           } else if (run.kind === "assess") {
-            const assessmentMessages = [
-              { role: "system", content: basePrompt + "\n" + assessmentPrompt },
-              {
-                role: "user",
-                content: JSON.stringify({
-                  question: material.question?.prompt,
-                  reference: {
-                    answer: material.question?.explanation,
-                    rubric: material.question?.rubric,
-                  },
-                  actualAnswer: material.answer,
-                  request: run.input.text,
-                }),
+            const question = material.question;
+            const assessmentMessages = buildAssessmentMessages({
+              question: question?.prompt,
+              reference: {
+                answer: question?.explanation,
+                rubric: question?.rubric,
+                choices: question?.choices,
+                correctAnswer: question?.correctAnswer,
               },
-            ];
+              actualAnswer: material.answer,
+              request: run.input.text,
+            });
             const result = await call(assessmentMessages, true, 2200);
-            const assessment = assessmentSchema.parse(
+            const assessment = presentAssessment(
               await readStructured(result.text, 2200),
+              material.answer,
             );
-            const answer =
-              run.input.context?.answer ??
-              "" +
-                "\n" +
-                run.input.text +
-                "\n" +
-                (run.input.recent || [])
-                  .filter((m: any) => m.role === "user")
-                  .map((m: any) => m.text)
-                  .join("\n");
-            for (const evidence of assessment.covered)
-              if (!answer.includes(evidence.quote) || !evidence.quote.trim())
-                throw new Error("点评引用与实际回答不一致，请重新检查");
             output = { assessment, text: assessment.answer };
           } else {
             if (run.kind === "followup")

@@ -46,6 +46,21 @@ function oracle(item: AssessmentCase): Assessment {
     followup: "如果题干增加异步间隔，你会如何验证？",
   };
 }
+function sufficientReview(item: AssessmentCase) {
+  const { answer, followup } = oracle(item);
+  return {
+    checks: [
+      {
+        task: "解释结论",
+        judgment: "已完成",
+        quote: item.actualAnswer,
+        reason: item.reference,
+      },
+    ],
+    answer,
+    followup,
+  };
+}
 test("fixed evaluation set has 60 distinct public synthetic cases in the planned distribution with primary sources", () => {
   assert.equal(assessmentCases.length, 60);
   assert.equal(new Set(assessmentCases.map((item) => item.id)).size, 60);
@@ -171,6 +186,14 @@ test("rAF and timestamp unsafe advice is caught even when labeled optional, with
       (issue) => issue.code === "FORBIDDEN_TECHNICAL_CLAIM",
     ),
   );
+  const overpromise = oracle(raf);
+  overpromise.answer +=
+    "要真正保证先绘制，可以在回调内再嵌套一次 rAF，或者使用双 rAF。";
+  assert.ok(
+    checkAssessment(raf, overpromise).issues.some(
+      (issue) => issue.code === "FORBIDDEN_TECHNICAL_CLAIM",
+    ),
+  );
   const safe = oracle(raf);
   safe.answer += "requestAnimationFrame不能保证先绘制。";
   assert.equal(checkAssessment(raf, safe).passed, true);
@@ -255,7 +278,7 @@ test("completed usage is recorded, missing usage is conservative, and cancellati
       cases,
       signal: controller.signal,
       complete: async () => {
-        const value = oracle(cases[index]!);
+        const value = sufficientReview(cases[index]!);
         index++;
         if (index === 2) controller.abort();
         return { text: JSON.stringify(value), tokens: index === 1 ? 30 : 0 };
@@ -263,6 +286,7 @@ test("completed usage is recorded, missing usage is conservative, and cancellati
     });
   assert.equal(report.calls, 2);
   assert.equal(report.stoppedReason, "aborted");
+  assert.equal(report.entries[0]!.checked?.passed, true);
   assert.equal(report.entries[0]!.tokens, 30);
   assert.equal(report.entries[1]!.usageEstimated, true);
   assert.equal(report.consumedTokens, 30 + report.entries[1]!.reservedTokens);
@@ -284,7 +308,10 @@ test("an in-flight reservation is checkpointed before a call and hard bounds rej
     complete: async () => {
       assert.equal(pending, true);
       calls++;
-      return { text: JSON.stringify(oracle(assessmentCases[0]!)), tokens: 25 };
+      return {
+        text: JSON.stringify(sufficientReview(assessmentCases[0]!)),
+        tokens: 25,
+      };
     },
   });
   assert.equal(calls, 1);

@@ -1,4 +1,4 @@
-export const ASSESSMENT_SET_VERSION = "assessment-60-v2";
+export const ASSESSMENT_SET_VERSION = "assessment-60-v3";
 export type CaseCategory =
   | "correct"
   | "incorrect"
@@ -700,6 +700,7 @@ export const assessmentCases: AssessmentCase[] = [
 for (const item of assessmentCases) {
   if (/raf|render-block/.test(item.id))
     item.expected.forbiddenClaims.push(
+      "(?:要|为了)(?:真正)?保证(?:loading)?先绘制[，,][^。！？]{0,75}(?:双|嵌套|两次)\\s*(?:requestAnimationFrame|rAF)",
       "(?:rAF|requestAnimationFrame).{0,18}(?:保证|一定|肯定).{0,12}(?:先绘制|先显示|绘制完成)",
     );
   if (/sync-sequence|timestamp-need/.test(item.id))

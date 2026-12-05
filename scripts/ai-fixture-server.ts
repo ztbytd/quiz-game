@@ -64,27 +64,17 @@ const { app } = await createApp({
       const negativeFixture = context.actualAnswer?.includes("自动在新线程");
       return {
         text: JSON.stringify({
-          covered:
-            context.actualAnswer && !negativeFixture
-              ? [
-                  {
-                    quote: context.actualAnswer.slice(0, 30),
-                    comment: "说明了主线程阻塞与渲染机会。",
-                  },
-                ]
-              : [],
-          improvements: negativeFixture
-            ? [
-                {
-                  type: "错误",
-                  point: "将异步调度理解成创建线程",
-                  reason:
-                    "Promise 回调仍运行于当前 JavaScript 线程；原生 JSON.parse 也不会被外部计时器自动切分。",
-                },
-              ]
-            : [],
-          dimensions: [
-            { name: "机制", level: "充分", reason: "结合实际作答核对。" },
+          checks: [
+            {
+              task: negativeFixture ? "异步调度与线程" : "解释渲染推迟的原因",
+              judgment: negativeFixture ? "错误断言" : "已完成",
+              quote: negativeFixture
+                ? "Promise.then 也会自动在新线程计算"
+                : context.actualAnswer.slice(0, 30),
+              reason: negativeFixture
+                ? "Promise 回调仍运行于当前 JavaScript 线程，计时器也不能把同步解析自动切分。"
+                : "说明了主线程阻塞与渲染机会。",
+            },
           ],
           answer:
             "设置状态不等于立即绘制，主线程上的同步解析会推迟浏览器获得渲染机会。原生 JSON.parse 不能从外部暂停续跑，可减少数据或放入 Worker，可拆开的后处理再按批执行。",

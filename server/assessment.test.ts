@@ -1,0 +1,100 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildAssessmentMessages, presentAssessment } from "./assessment.ts";
+
+const example = {
+  answer:
+    "我会先确认每个阶段的耗时，再决定如何处理失败响应，并记录下一次复测的条件。",
+  followup: "你准备如何确认故障发生的位置？",
+};
+const actual = "只有总耗时，没有分段数据。返回 502 会自动 reject。";
+test("the same judgments drive recognized evidence, a correction and a distinct missing requirement", () => {
+  const result = presentAssessment(
+    {
+      ...example,
+      checks: [
+        {
+          task: "判断瓶颈",
+          judgment: "已完成",
+          quote: "只有总耗时，没有分段数据。",
+          reason: "明确了当前观测的限制。",
+        },
+        {
+          task: "处理响应",
+          judgment: "错误断言",
+          quote: "返回 502 会自动 reject。",
+          reason: "应检查 Response.ok 并在业务层处理失败。",
+        },
+        {
+          task: "复测",
+          judgment: "未作答",
+          quote: "",
+          reason: "题干另问如何验证改动，需给出观测指标。",
+        },
+      ],
+    },
+    actual,
+  );
+  assert.deepEqual(
+    result.improvements.map((x) => x.type),
+    ["错误", "遗漏"],
+  );
+  assert.match(result.improvements[0]!.reason, /返回 502 会自动 reject/);
+  assert.deepEqual(
+    result.dimensions.map((x) => x.level),
+    ["充分", "有误", "缺失"],
+  );
+  assert.equal(result.covered.length, 1);
+});
+test("a judgment about a claim must cite this answer and an omission cannot attribute invented text", () => {
+  for (const judgment of [
+    "错误断言",
+    "实质歧义",
+    "待核实",
+    "已完成",
+    "未作答",
+  ]) {
+    assert.throws(
+      () =>
+        presentAssessment(
+          {
+            ...example,
+            checks: [
+              { task: "判断", judgment, quote: "别的题的原话", reason: "说明" },
+            ],
+          },
+          actual,
+        ),
+      /引用/,
+    );
+  }
+  const check = {
+    task: "观测条件",
+    judgment: "已完成",
+    quote: "只有总耗时，没有分段数据。",
+    reason: "已说明观测条件",
+  };
+  assert.throws(
+    () =>
+      presentAssessment(
+        {
+          ...example,
+          checks: [check, { ...check, judgment: "未作答", quote: "" }],
+        },
+        actual,
+      ),
+    /重复结论/,
+  );
+});
+test("choice context and the latest verbatim answer are sent as task data", () => {
+  const input = {
+    question: "哪个会抛错？",
+    reference: { choices: ["A", "B"], correctAnswer: 1 },
+    actualAnswer: "B",
+    request: "点评作答",
+  };
+  assert.deepEqual(
+    JSON.parse(buildAssessmentMessages(input)[1]!.content),
+    input,
+  );
+});

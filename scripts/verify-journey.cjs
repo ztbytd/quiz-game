@@ -449,6 +449,15 @@ function errorsFor(p) {
         labels.some((label) => label.trim() === "错误"),
         "A wrong thread/JSON.parse claim was not identified as an error",
       );
+      if (!live)
+        assert.equal(
+          await page
+            .locator(".ai-assessment")
+            .getByRole("heading", { name: "已经答到", exact: true })
+            .count(),
+          0,
+        );
+      assert.match(await page.locator(".ai-dimensions").innerText(), /有误/);
       content.push({
         kind: "assessment-incorrect",
         text: await page.locator(".ai-message-assistant").innerText(),

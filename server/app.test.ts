@@ -59,9 +59,14 @@ const complete: Complete = async (messages, options) => {
     assert.equal(typeof latestAssessmentInput.actualAnswer, "string");
     return {
       text: JSON.stringify({
-        covered: [{ quote: "数据库唯一键", comment: "说明了幂等标识" }],
-        improvements: [],
-        dimensions: [{ name: "机制", level: "部分", reason: "需说明失败恢复" }],
+        checks: [
+          {
+            task: "幂等标识",
+            judgment: "已完成",
+            quote: "数据库唯一键",
+            reason: "说明了幂等标识",
+          },
+        ],
         answer:
           "我会用数据库唯一键约束合并任务，并记录任务状态，通过原子更新取得执行权，重复请求返回相同任务结果。",
         followup: "任务失败后如何恢复合并？",
